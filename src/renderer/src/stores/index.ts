@@ -40,3 +40,6 @@ export const useActiveTabId = () => useAppStore((s) => s.activeTabId);
 export const useSessions = () => useAppStore((s) => s.sessions);
 export const useAgentSessions = () => useAppStore((s) => s.agentSessions);
 export const useSettings = () => useAppStore((s) => s.settings);
+export const useOnNodesChange = () => useAppStore((s) => s.onNodesChange);
+export const useOnEdgesChange = () => useAppStore((s) => s.onEdgesChange);
+export const useOnConnect = () => useAppStore((s) => s.onConnect);

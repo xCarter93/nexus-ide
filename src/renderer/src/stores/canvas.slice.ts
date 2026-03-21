@@ -1,39 +1,73 @@
 import { type StateCreator } from 'zustand';
 import { nanoid } from 'nanoid';
+import {
+  type Node,
+  type Edge,
+  type NodeChange,
+  type EdgeChange,
+  type Connection,
+  applyNodeChanges,
+  applyEdgeChanges,
+  addEdge,
+} from '@xyflow/react';
 import type { AppStore } from './index';
 
 export interface CanvasSlice {
   // State
-  nodes: Record<string, { id: string; type: string; position: { x: number; y: number }; data: Record<string, unknown> }>;
-  edges: Record<string, { id: string; fromNodeId: string; toNodeId: string; type: string }>;
+  nodes: Node[];
+  edges: Edge[];
   selectedNodeIds: string[];
   viewport: { x: number; y: number; zoom: number };
 
-  // Actions
+  // React Flow change handlers
+  onNodesChange: (changes: NodeChange[]) => void;
+  onEdgesChange: (changes: EdgeChange[]) => void;
+  onConnect: (connection: Connection) => void;
+
+  // Custom actions
   addNode: (type: string, position: { x: number; y: number }) => string;
   removeNode: (id: string) => void;
   selectNodes: (ids: string[]) => void;
   setViewport: (viewport: { x: number; y: number; zoom: number }) => void;
+  setNodes: (nodes: Node[]) => void;
+  setEdges: (edges: Edge[]) => void;
 }
 
 export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (set) => ({
-  nodes: {},
-  edges: {},
+  nodes: [],
+  edges: [],
   selectedNodeIds: [],
   viewport: { x: 0, y: 0, zoom: 1 },
 
+  onNodesChange: (changes) =>
+    set((state) => ({ nodes: applyNodeChanges(changes, state.nodes) })),
+
+  onEdgesChange: (changes) =>
+    set((state) => ({ edges: applyEdgeChanges(changes, state.edges) })),
+
+  onConnect: (connection) =>
+    set((state) => ({ edges: addEdge({ ...connection, type: 'smoothstep' }, state.edges) })),
+
   addNode: (type, position) => {
     const id = nanoid();
-    set((state) => ({
-      nodes: { ...state.nodes, [id]: { id, type, position, data: {} } },
-    }));
+    const newNode: Node = {
+      id,
+      type,
+      position,
+      data: { label: type.charAt(0).toUpperCase() + type.slice(1) + ' Node' },
+    };
+    set((state) => ({ nodes: [...state.nodes, newNode] }));
     return id;
   },
+
   removeNode: (id) =>
-    set((state) => {
-      const { [id]: _, ...rest } = state.nodes;
-      return { nodes: rest };
-    }),
+    set((state) => ({
+      nodes: state.nodes.filter((n) => n.id !== id),
+      edges: state.edges.filter((e) => e.source !== id && e.target !== id),
+    })),
+
   selectNodes: (ids) => set({ selectedNodeIds: ids }),
   setViewport: (viewport) => set({ viewport }),
+  setNodes: (nodes) => set({ nodes }),
+  setEdges: (edges) => set({ edges }),
 });
