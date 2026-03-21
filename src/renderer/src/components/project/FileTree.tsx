@@ -23,7 +23,26 @@ const EMPTY_TREE: FileEntry[] = [];
 
 export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree({ projectId, rootPath }, ref) {
   const treeRef = useRef<TreeApi<FileEntry> | undefined>(undefined);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [dimensions, setDimensions] = useState({ width: 384, height: 400 });
   const treeData = useAppStore((s) => s.treeData[projectId] ?? EMPTY_TREE);
+
+  // Observe container size so Tree fills available space
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          setDimensions({ width, height });
+        }
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const {
     loadRootEntries,
     loadChildren,
@@ -120,8 +139,8 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       }}
     >
       <div
-        className="nodrag nowheel overflow-auto"
-        style={{ height: 400 }}
+        ref={containerRef}
+        className="nodrag nowheel h-full w-full"
         onContextMenu={() => {
           const focused = treeRef.current?.focusedNode;
           if (focused) {
@@ -134,8 +153,8 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         <Tree<FileEntry>
           ref={treeRef}
           data={treeData}
-          width={384}
-          height={400}
+          width={dimensions.width}
+          height={dimensions.height}
           rowHeight={28}
           indent={16}
           openByDefault={false}
