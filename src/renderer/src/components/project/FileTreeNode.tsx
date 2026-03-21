@@ -11,10 +11,18 @@ export function FileTreeNode({ node, style, dragHandle }: NodeRendererProps<File
       className={`flex items-center gap-1 px-1 cursor-pointer rounded-sm text-ide-body
         ${node.isSelected ? 'bg-primary/20 text-foreground' : 'hover:bg-accent'}
       `}
-      onClick={() => {
-        if (node.isInternal) node.toggle();
+      onClick={(e) => {
+        if (node.isInternal) {
+          e.stopPropagation();
+          node.toggle();
+        }
       }}
-      onDoubleClick={() => node.edit()}
+      onDoubleClick={(e) => {
+        if (node.isInternal) {
+          // Double-click on folders toggles open/close, not rename
+          e.stopPropagation();
+        }
+      }}
       onKeyDown={(e) => {
         if (e.key === 'F2') { e.preventDefault(); node.edit(); }
       }}

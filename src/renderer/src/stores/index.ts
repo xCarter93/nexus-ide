@@ -46,5 +46,6 @@ export const useOnNodesChange = () => useAppStore((s) => s.onNodesChange);
 export const useOnEdgesChange = () => useAppStore((s) => s.onEdgesChange);
 export const useOnConnect = () => useAppStore((s) => s.onConnect);
 export const useOpenProjects = () => useAppStore((s) => s.openProjects);
-export const useShowHiddenFiles = () => useAppStore((s) => s.showHiddenFiles);
-export const useTreeData = (projectId: string) => useAppStore((s) => s.treeData[projectId] ?? []);
+export const useShowHiddenFiles = (projectId: string) => useAppStore((s) => s.showHiddenFiles[projectId] ?? true);
+const EMPTY_TREE: never[] = [];
+export const useTreeData = (projectId: string) => useAppStore((s) => s.treeData[projectId] ?? EMPTY_TREE);

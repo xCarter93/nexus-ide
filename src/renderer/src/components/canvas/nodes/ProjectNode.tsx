@@ -1,9 +1,9 @@
 import { type NodeProps } from '@xyflow/react';
 import { FolderOpen } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { TooltipProvider } from '@renderer/components/ui/tooltip';
 import { BaseNode } from './BaseNode';
-import { FileTree } from '@renderer/components/project/FileTree';
+import { FileTree, type FileTreeHandle } from '@renderer/components/project/FileTree';
 import { ProjectToolbar } from '@renderer/components/project/ProjectToolbar';
 import { ProjectErrorState } from '@renderer/components/project/ProjectErrorState';
 import { useAppStore } from '@renderer/stores';
@@ -13,6 +13,7 @@ function ProjectNodeComponent({ id, data, selected }: NodeProps) {
   const rootPath = data.rootPath as string | undefined;
   const removeNode = useAppStore((s) => s.removeNode);
   const [folderExists, setFolderExists] = useState(true);
+  const fileTreeRef = useRef<FileTreeHandle>(null);
 
   const title = rootPath ? (rootPath as string).split('/').pop() || 'Project' : 'Project Node';
 
@@ -80,14 +81,12 @@ function ProjectNodeComponent({ id, data, selected }: NodeProps) {
       >
         <ProjectToolbar
           projectId={projectId as string}
-          onNewFile={() => {
-            // FileTree manages its own treeRef for create operations
-          }}
-          onNewFolder={() => {
-            // FileTree manages its own treeRef for create operations
-          }}
+          onCollapseAll={() => fileTreeRef.current?.collapseAll()}
+          onNewFile={() => fileTreeRef.current?.createFile()}
+          onNewFolder={() => fileTreeRef.current?.createFolder()}
         />
         <FileTree
+          ref={fileTreeRef}
           projectId={projectId as string}
           rootPath={rootPath as string}
         />

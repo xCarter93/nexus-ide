@@ -9,7 +9,7 @@ export class FilesystemService {
       id: join(dirPath, entry.name),
       name: entry.name,
       isDirectory: entry.isDirectory(),
-      children: entry.isDirectory() ? null : undefined,
+      children: entry.isDirectory() ? [] : undefined,
     }));
 
     // Sort: folders first, then files, alphabetical within each group
@@ -22,7 +22,7 @@ export class FilesystemService {
   async mkdir(dirPath: string, name: string): Promise<FileEntry> {
     const fullPath = join(dirPath, name);
     await mkdir(fullPath, { recursive: false });
-    return { id: fullPath, name, isDirectory: true, children: null };
+    return { id: fullPath, name, isDirectory: true, children: [] };
   }
 
   async rename(oldPath: string, newPath: string): Promise<void> {

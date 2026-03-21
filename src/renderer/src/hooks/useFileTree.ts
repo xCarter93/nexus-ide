@@ -12,9 +12,12 @@ export function useFileTree(projectId: string) {
   const updateTreeChildren = useAppStore((s) => s.updateTreeChildren);
   const addExpandedFolder = useAppStore((s) => s.addExpandedFolder);
   const removeExpandedFolder = useAppStore((s) => s.removeExpandedFolder);
-  const showHiddenFiles = useAppStore((s) => s.showHiddenFiles);
+  const showHiddenFiles = useAppStore((s) => s.showHiddenFiles[projectId] ?? true);
 
   const loadRootEntries = useCallback(async (rootPath: string) => {
+    // Register root so assertValidPath allows access (needed after app restart).
+    // Fire-and-forget — it just adds to an in-memory Set on the main process.
+    window.nexus.invoke('fs:register-root', rootPath);
     const entries = await window.nexus.invoke('fs:readdir', rootPath);
     setTreeData(projectId, filterHidden(entries, showHiddenFiles));
   }, [projectId, setTreeData, showHiddenFiles]);

@@ -28,7 +28,7 @@ vi.mock('@renderer/stores', () => ({
       updateTreeChildren: vi.fn(),
       addExpandedFolder: vi.fn(),
       removeExpandedFolder: vi.fn(),
-      showHiddenFiles: true,
+      showHiddenFiles: { 'test-project': true },
       collapseAllFolders: vi.fn(),
     };
     return selector(state);
@@ -48,8 +48,9 @@ describe('FileTree', () => {
     expect(container).toBeTruthy();
   });
 
-  it('calls fs:readdir on mount', () => {
+  it('registers root and calls fs:readdir on mount', () => {
     render(<FileTree projectId="test-project" rootPath="/test" />);
+    expect(mockInvoke).toHaveBeenCalledWith('fs:register-root', '/test');
     expect(mockInvoke).toHaveBeenCalledWith('fs:readdir', '/test');
   });
 

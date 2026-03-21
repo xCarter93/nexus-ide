@@ -2,7 +2,7 @@ export interface FileEntry {
   id: string; // absolute path as unique ID
   name: string; // file/folder display name
   isDirectory: boolean;
-  children?: FileEntry[] | null; // null = not yet loaded, undefined = not a dir, [] = empty dir
+  children?: FileEntry[]; // undefined = leaf (file), [] = dir with unloaded/no children
 }
 
 export interface FileStat {

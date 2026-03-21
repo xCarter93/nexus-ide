@@ -3,7 +3,7 @@ import { useAppStore } from '@renderer/stores';
 
 export function useFileWatcher(projectId: string, rootPath: string) {
   const setTreeData = useAppStore((s) => s.setTreeData);
-  const showHiddenFiles = useAppStore((s) => s.showHiddenFiles);
+  const showHiddenFiles = useAppStore((s) => s.showHiddenFiles[projectId] ?? true);
 
   useEffect(() => {
     if (!projectId || !rootPath) return;

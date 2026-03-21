@@ -6,14 +6,14 @@ import type { AppStore } from './index';
 export interface ProjectSlice {
   // State
   openProjects: ProjectInfo[];
-  showHiddenFiles: boolean;
+  showHiddenFiles: Record<string, boolean>; // projectId -> show hidden files
   expandedFolders: Record<string, Set<string>>; // projectId -> set of expanded folder paths
   treeData: Record<string, FileEntry[]>; // projectId -> root-level entries
 
   // Actions
   openProject: (rootPath: string) => string; // returns projectId
   closeProject: (projectId: string) => void;
-  toggleHiddenFiles: () => void;
+  toggleHiddenFiles: (projectId: string) => void;
   setTreeData: (projectId: string, entries: FileEntry[]) => void;
   updateTreeChildren: (projectId: string, parentPath: string, children: FileEntry[]) => void;
   addExpandedFolder: (projectId: string, folderPath: string) => void;
@@ -23,7 +23,7 @@ export interface ProjectSlice {
 
 export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = (set) => ({
   openProjects: [],
-  showHiddenFiles: true, // show all by default per user decision
+  showHiddenFiles: {}, // per-project, defaults to true
   expandedFolders: {},
   treeData: {},
 
@@ -51,8 +51,11 @@ export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = 
     });
   },
 
-  toggleHiddenFiles: () => {
-    set((state) => ({ showHiddenFiles: !state.showHiddenFiles }));
+  toggleHiddenFiles: (projectId: string) => {
+    set((state) => {
+      const current = state.showHiddenFiles[projectId] ?? true;
+      return { showHiddenFiles: { ...state.showHiddenFiles, [projectId]: !current } };
+    });
   },
 
   setTreeData: (projectId: string, entries: FileEntry[]) => {

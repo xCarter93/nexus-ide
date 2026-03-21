@@ -5,14 +5,14 @@ import { useAppStore } from '@renderer/stores';
 
 interface ProjectToolbarProps {
   projectId: string;
+  onCollapseAll: () => void;
   onNewFile: () => void;
   onNewFolder: () => void;
 }
 
-export function ProjectToolbar({ projectId, onNewFile, onNewFolder }: ProjectToolbarProps) {
-  const showHidden = useAppStore((s) => s.showHiddenFiles);
+export function ProjectToolbar({ projectId, onCollapseAll, onNewFile, onNewFolder }: ProjectToolbarProps) {
+  const showHidden = useAppStore((s) => s.showHiddenFiles[projectId] ?? true);
   const toggleHidden = useAppStore((s) => s.toggleHiddenFiles);
-  const collapseAll = useAppStore((s) => s.collapseAllFolders);
 
   return (
     <TooltipProvider delayDuration={500}>
@@ -20,12 +20,12 @@ export function ProjectToolbar({ projectId, onNewFile, onNewFolder }: ProjectToo
         <ToolbarBtn
           icon={showHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           tooltip={showHidden ? 'Hide Hidden Files' : 'Show Hidden Files'}
-          onClick={toggleHidden}
+          onClick={() => toggleHidden(projectId)}
         />
         <ToolbarBtn
           icon={<ChevronsDownUp className="h-3.5 w-3.5" />}
           tooltip="Collapse All"
-          onClick={() => collapseAll(projectId)}
+          onClick={onCollapseAll}
         />
         <div className="flex-1" />
         <ToolbarBtn

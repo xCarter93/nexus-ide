@@ -35,6 +35,10 @@ export function registerFilesystemHandlers(): void {
     return folderPath;
   });
 
+  ipcMain.handle('fs:register-root', async (_event, rootPath: string) => {
+    openProjectRoots.add(rootPath);
+  });
+
   ipcMain.handle('fs:readdir', async (_event, dirPath: string) => {
     assertValidPath(dirPath);
     return filesystemService.readdir(dirPath);

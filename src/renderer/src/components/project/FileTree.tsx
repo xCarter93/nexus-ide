@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState, useEffect } from 'react';
+import { useRef, useCallback, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { Tree, type TreeApi } from 'react-arborist';
 import { toast } from 'sonner';
 import type { FileEntry } from '@nexus-ide/shared';
@@ -8,18 +8,25 @@ import { useFileTree } from '@renderer/hooks/useFileTree';
 import { useFileWatcher } from '@renderer/hooks/useFileWatcher';
 import { useAppStore } from '@renderer/stores';
 
+export interface FileTreeHandle {
+  collapseAll: () => void;
+  createFile: () => void;
+  createFolder: () => void;
+}
+
 interface FileTreeProps {
   projectId: string;
   rootPath: string;
 }
 
-export function FileTree({ projectId, rootPath }: FileTreeProps) {
-  const treeRef = useRef<TreeApi<FileEntry>>(null);
-  const treeData = useAppStore((s) => s.treeData[projectId] ?? []);
+const EMPTY_TREE: FileEntry[] = [];
+
+export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree({ projectId, rootPath }, ref) {
+  const treeRef = useRef<TreeApi<FileEntry> | undefined>(undefined);
+  const treeData = useAppStore((s) => s.treeData[projectId] ?? EMPTY_TREE);
   const {
     loadRootEntries,
     loadChildren,
-    collapseFolder,
     handleCreate,
     handleRename,
     handleDelete,
@@ -37,15 +44,32 @@ export function FileTree({ projectId, rootPath }: FileTreeProps) {
   // Context menu state
   const [contextTarget, setContextTarget] = useState<{ path: string; isDirectory: boolean } | null>(null);
 
+  // Keep a stable ref to loadChildren to avoid stale closures in onToggle
+  const loadChildrenRef = useRef(loadChildren);
+  loadChildrenRef.current = loadChildren;
+
+  // Handle folder toggle — load children when a folder is opened
   const onToggle = useCallback(async (id: string) => {
-    // id is the full path. If opening, load children
-    const node = treeRef.current?.get(id);
-    if (node && !node.isOpen) {
-      collapseFolder(id);
-    } else {
-      await loadChildren(id);
+    // Skip react-arborist's internal root node
+    if (!id.startsWith('/')) return;
+    const tree = treeRef.current;
+    if (!tree) return;
+    // After react-arborist dispatches, isOpen reflects the NEW state
+    if (tree.isOpen(id)) {
+      try {
+        await loadChildrenRef.current(id);
+      } catch (err) {
+        console.error('Failed to load children for', id, err);
+      }
     }
-  }, [loadChildren, collapseFolder]);
+  }, []);
+
+  // Expose imperative methods to parent
+  useImperativeHandle(ref, () => ({
+    collapseAll: () => treeRef.current?.closeAll(),
+    createFile: () => treeRef.current?.createLeaf(),
+    createFolder: () => treeRef.current?.createInternal(),
+  }));
 
   // Delete with deferred trash and undo toast (per user decision)
   const handleDeleteWithUndo = useCallback((filePath: string) => {
@@ -115,6 +139,7 @@ export function FileTree({ projectId, rootPath }: FileTreeProps) {
           rowHeight={28}
           indent={16}
           openByDefault={false}
+          disableEdit={true}
           onToggle={onToggle}
           onCreate={({ parentId, type }) => {
             const parentPath = parentId ?? rootPath;
@@ -138,4 +163,4 @@ export function FileTree({ projectId, rootPath }: FileTreeProps) {
       </div>
     </FileContextMenu>
   );
-}
+});

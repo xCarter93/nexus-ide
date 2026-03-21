@@ -17,6 +17,7 @@ export interface IpcInvokeChannels {
   'credentials:delete': { args: [key: string]; return: void };
 
   // Filesystem operations
+  'fs:register-root': { args: [rootPath: string]; return: void };
   'fs:readdir': { args: [dirPath: string]; return: FileEntry[] };
   'fs:mkdir': { args: [dirPath: string, name: string]; return: FileEntry };
   'fs:rename': { args: [oldPath: string, newPath: string]; return: void };

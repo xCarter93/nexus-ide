@@ -31,11 +31,11 @@ describe('FilesystemService', () => {
       expect(entries[0].id).toBe(join(testDir, 'alpha-dir'));
     });
 
-    it('returns children as null for directories (lazy load)', async () => {
+    it('returns empty children array for directories (expandable in tree)', async () => {
       mkdirSync(join(testDir, 'subdir'));
       const entries = await service.readdir(testDir);
       const dir = entries.find(e => e.name === 'subdir');
-      expect(dir?.children).toBeNull();
+      expect(dir?.children).toEqual([]);
     });
   });
 
