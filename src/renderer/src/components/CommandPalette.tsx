@@ -1,5 +1,6 @@
 import { type FC, useState, useEffect, useCallback } from 'react';
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -37,7 +38,7 @@ export const CommandPalette: FC = () => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'P' && e.metaKey && e.shiftKey) {
+      if (e.key.toLowerCase() === 'p' && e.metaKey && e.shiftKey) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -53,17 +54,19 @@ export const CommandPalette: FC = () => {
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Type a command..." />
-      <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
-        <CommandGroup heading="General">
-          {commands.map((cmd) => (
-            <CommandItem key={cmd.id} onSelect={() => runCommand(cmd)}>
-              {cmd.label}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
+      <Command>
+        <CommandInput placeholder="Type a command..." />
+        <CommandList>
+          <CommandEmpty>No results found.</CommandEmpty>
+          <CommandGroup heading="General">
+            {commands.map((cmd) => (
+              <CommandItem key={cmd.id} onSelect={() => runCommand(cmd)}>
+                {cmd.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
     </CommandDialog>
   );
 };
