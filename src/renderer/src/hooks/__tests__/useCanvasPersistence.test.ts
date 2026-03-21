@@ -135,6 +135,11 @@ describe('useCanvasPersistence', () => {
 
     const { result } = renderHook(() => useCanvasPersistence(500));
 
+    // Wait for restore to complete (sets restoredRef so scheduleSave works)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
     // Clear any restore calls from mount
     mockInvoke.mockClear();
 
