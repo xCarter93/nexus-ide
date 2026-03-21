@@ -2,6 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { FileTree } from './FileTree';
 
+// Polyfill ResizeObserver for test environment
+globalThis.ResizeObserver = class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // Mock window.nexus
 const mockInvoke = vi.fn();
 const mockOn = vi.fn(() => vi.fn()); // returns unsubscribe
