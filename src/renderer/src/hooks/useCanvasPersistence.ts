@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { useAppStore } from '@/stores';
+import { useAppStore } from '@renderer/stores';
 
 const STORAGE_KEY = 'canvas-state';
 const DEFAULT_DEBOUNCE_MS = 1000;

@@ -203,3 +203,9 @@
 .react-flow__handle.connecting {
   background: var(--primary);
 }
+
+/* Node dragging state */
+.react-flow__node.dragging {
+  box-shadow: 0 8px 24px oklch(0 0 0 / 40%);
+  cursor: grabbing;
+}
