@@ -1,8 +1,9 @@
-import { type FC } from 'react';
+import { type FC, useEffect } from 'react';
 import { TitleBar } from './TitleBar';
 import { ActivityBar } from './ActivityBar';
 import { StatusBar } from './StatusBar';
 import { CommandPalette } from './CommandPalette';
+import { QuickSwitch } from './QuickSwitch';
 import { Canvas } from './canvas/Canvas';
 import { IDELayout } from './ide/IDELayout';
 import { Toaster } from '@renderer/components/ui/sonner';
@@ -10,7 +11,20 @@ import { useAppStore } from '@renderer/stores';
 
 export const AppShell: FC = () => {
   const activeProjectId = useAppStore((s) => s.activeProjectId);
+  const setActiveProject = useAppStore((s) => s.setActiveProject);
   const isIDEMode = activeProjectId !== null;
+
+  // Cmd+Escape returns to canvas from IDE mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && e.metaKey) {
+        e.preventDefault();
+        setActiveProject(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setActiveProject]);
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden">
@@ -26,6 +40,7 @@ export const AppShell: FC = () => {
       </div>
       <StatusBar />
       <CommandPalette />
+      <QuickSwitch />
       <Toaster />
     </div>
   );

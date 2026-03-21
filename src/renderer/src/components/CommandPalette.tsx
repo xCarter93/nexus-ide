@@ -8,6 +8,7 @@ import {
   CommandItem,
   CommandList,
 } from '@renderer/components/ui/command';
+import { useAppStore } from '@renderer/stores';
 
 interface CommandDef {
   id: string;
@@ -40,6 +41,23 @@ const commands: CommandDef[] = [
     label: 'Reload Window',
     action: () => {
       window.location.reload();
+    },
+  },
+  {
+    id: 'switch-project',
+    label: 'Switch Project',
+    action: () => {
+      // Trigger QuickSwitch overlay by dispatching Cmd+K
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', metaKey: true }),
+      );
+    },
+  },
+  {
+    id: 'return-to-canvas',
+    label: 'Return to Canvas',
+    action: () => {
+      useAppStore.getState().setActiveProject(null);
     },
   },
 ];
