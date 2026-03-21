@@ -5,6 +5,7 @@ import { Button } from '@renderer/components/ui/button';
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from '@renderer/components/ui/tooltip';
 import { useAppStore } from '@renderer/stores';
@@ -78,11 +79,13 @@ const CanvasToolbarComponent: FC = () => {
   );
 
   return (
-    <div className="absolute top-8 left-1/2 -translate-x-1/2 z-10 bg-card/80 backdrop-blur-sm border border-border rounded-[var(--radius-lg)] px-2 py-1 shadow-[0_2px_8px_oklch(0_0_0_/_20%)] flex flex-row gap-1">
-      {nodeTypeButtons.map((btn) => (
-        <ToolbarButton key={btn.type} {...btn} onAdd={handleAddNode} />
-      ))}
-    </div>
+    <TooltipProvider delayDuration={500}>
+      <div className="absolute top-8 left-1/2 -translate-x-1/2 z-10 bg-card/80 backdrop-blur-sm border border-border rounded-[var(--radius-lg)] px-2 py-1 shadow-[0_2px_8px_oklch(0_0_0_/_20%)] flex flex-row gap-1">
+        {nodeTypeButtons.map((btn) => (
+          <ToolbarButton key={btn.type} {...btn} onAdd={handleAddNode} />
+        ))}
+      </div>
+    </TooltipProvider>
   );
 };
 
