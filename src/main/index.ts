@@ -1,6 +1,7 @@
 import { app, BrowserWindow, shell } from 'electron';
 import { join } from 'path';
 import { is } from '@electron-toolkit/utils';
+import { registerAllHandlers, cleanupHandlers } from './ipc/index';
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -31,7 +32,12 @@ function createWindow(): void {
   }
 }
 
+app.on('before-quit', () => {
+  cleanupHandlers();
+});
+
 app.whenReady().then(() => {
+  registerAllHandlers();
   createWindow();
 
   app.on('activate', () => {
