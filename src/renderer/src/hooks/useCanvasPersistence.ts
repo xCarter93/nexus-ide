@@ -13,7 +13,7 @@ const DEFAULT_DEBOUNCE_MS = 1000;
  */
 export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
   const rfInstance = useReactFlow();
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const setNodes = useAppStore((s) => s.setNodes);
   const setEdges = useAppStore((s) => s.setEdges);
   const setViewport = useAppStore((s) => s.setViewport);

@@ -1,37 +1,81 @@
-import { type FC } from 'react';
+import { type FC, useCallback } from 'react';
 import {
   ReactFlow,
   Background,
   BackgroundVariant,
   ReactFlowProvider,
+  type NodeChange,
+  type EdgeChange,
+  type Connection,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
 import { useAppStore } from '../../stores';
+import { useCanvasPersistence } from '../../hooks/useCanvasPersistence';
 import { CanvasMinimap } from './CanvasMinimap';
 import { CanvasControls } from './CanvasControls';
-
-const nodeTypes = {};
-const edgeTypes = {};
+import { CanvasToolbar } from './CanvasToolbar';
+import { CanvasContextMenu } from './CanvasContextMenu';
+import { nodeTypes } from './nodes';
+import { edgeTypes } from './edges';
 
 const CanvasInner: FC = () => {
   const nodes = useAppStore((s) => s.nodes);
   const edges = useAppStore((s) => s.edges);
-  const onNodesChange = useAppStore((s) => s.onNodesChange);
-  const onEdgesChange = useAppStore((s) => s.onEdgesChange);
-  const onConnect = useAppStore((s) => s.onConnect);
+  const viewport = useAppStore((s) => s.viewport);
+  const onNodesChangeStore = useAppStore((s) => s.onNodesChange);
+  const onEdgesChangeStore = useAppStore((s) => s.onEdgesChange);
+  const onConnectStore = useAppStore((s) => s.onConnect);
+  const setViewport = useAppStore((s) => s.setViewport);
+
+  const { scheduleSave } = useCanvasPersistence(1000);
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      onNodesChangeStore(changes);
+      scheduleSave();
+    },
+    [onNodesChangeStore, scheduleSave],
+  );
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      onEdgesChangeStore(changes);
+      scheduleSave();
+    },
+    [onEdgesChangeStore, scheduleSave],
+  );
+
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      onConnectStore(connection);
+      scheduleSave();
+    },
+    [onConnectStore, scheduleSave],
+  );
+
+  const onMoveEnd = useCallback(
+    (_event: unknown, vp: { x: number; y: number; zoom: number }) => {
+      setViewport(vp);
+      scheduleSave();
+    },
+    [setViewport, scheduleSave],
+  );
 
   return (
+    <CanvasContextMenu>
     <div className="h-full w-full relative">
+      <CanvasToolbar />
       <ReactFlow
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onMoveEnd={onMoveEnd}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        fitView
+        defaultViewport={viewport}
         minZoom={0.1}
         maxZoom={4}
         defaultEdgeOptions={{ type: 'smoothstep', animated: false }}
@@ -39,6 +83,8 @@ const CanvasInner: FC = () => {
         panOnDrag={true}
         zoomOnScroll={true}
         selectionOnDrag={true}
+        deleteKeyCode="Backspace"
+        connectionLineStyle={{ stroke: 'oklch(0.45 0.085 224.283)', strokeWidth: 2 }}
       >
         <Background
           variant={BackgroundVariant.Dots}
@@ -61,6 +107,7 @@ const CanvasInner: FC = () => {
         </div>
       )}
     </div>
+    </CanvasContextMenu>
   );
 };
 
