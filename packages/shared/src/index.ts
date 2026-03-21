@@ -16,3 +16,10 @@ export type {
   EdgeData,
   WorkspaceState,
 } from './domain-types';
+
+export type {
+  FileEntry,
+  FileStat,
+  WatchEvent,
+  ProjectInfo,
+} from './types/filesystem';

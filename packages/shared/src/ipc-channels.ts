@@ -2,6 +2,8 @@
 // To add a new channel: (1) add type here, (2) implement handler in src/main/ipc/, (3) use in renderer.
 // TypeScript enforces correctness at all three points.
 
+import type { FileEntry, FileStat, WatchEvent } from './types/filesystem';
+
 // Request-response channels (renderer invokes, main handles)
 export interface IpcInvokeChannels {
   // Storage
@@ -13,9 +15,23 @@ export interface IpcInvokeChannels {
   'credentials:get': { args: [key: string]; return: string | null };
   'credentials:set': { args: [key: string, value: string]; return: void };
   'credentials:delete': { args: [key: string]; return: void };
+
+  // Filesystem operations
+  'fs:readdir': { args: [dirPath: string]; return: FileEntry[] };
+  'fs:mkdir': { args: [dirPath: string, name: string]; return: FileEntry };
+  'fs:rename': { args: [oldPath: string, newPath: string]; return: void };
+  'fs:trash': { args: [filePath: string]; return: void };
+  'fs:move': { args: [srcPath: string, destDir: string]; return: void };
+  'fs:exists': { args: [filePath: string]; return: boolean };
+  'fs:stat': { args: [filePath: string]; return: FileStat };
+  'fs:open-folder-dialog': { args: []; return: string | null };
+  'fs:watch': { args: [projectId: string, rootPath: string]; return: void };
+  'fs:unwatch': { args: [projectId: string]; return: void };
+  'fs:create-file': { args: [filePath: string]; return: void };
 }
 
 // Event channels (main pushes to renderer, unidirectional)
 export interface IpcEventChannels {
   'app:ready': { timestamp: number };
+  'fs:changed': { projectId: string; events: WatchEvent[] };
 }
