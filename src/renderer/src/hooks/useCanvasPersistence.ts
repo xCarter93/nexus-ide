@@ -28,10 +28,8 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
   const save = useCallback(async () => {
     if (!rfInstance) return;
     const flow = rfInstance.toObject();
-    console.log('[canvas-persist] SAVE', { nodes: flow.nodes.length, edges: flow.edges.length, viewport: flow.viewport });
     // SqliteStore.set() already calls JSON.stringify, so pass the object directly
     await window.nexus.invoke('store:set', STORAGE_KEY, flow);
-    console.log('[canvas-persist] SAVE complete');
   }, [rfInstance]);
 
   const scheduleSave = useCallback(() => {
@@ -42,19 +40,12 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
 
   const restore = useCallback(async () => {
     try {
-      console.log('[canvas-persist] RESTORE starting...');
       const raw = await window.nexus.invoke('store:get', STORAGE_KEY);
-      console.log('[canvas-persist] RESTORE raw:', typeof raw, raw);
-      if (raw == null) {
-        console.log('[canvas-persist] RESTORE: no saved state found');
-        return;
-      }
+      if (raw == null) return;
       const flow = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      console.log('[canvas-persist] RESTORE parsed:', { nodes: flow.nodes?.length, edges: flow.edges?.length, viewport: flow.viewport });
       if (flow.nodes) setNodes(flow.nodes);
       if (flow.edges) setEdges(flow.edges);
       if (flow.viewport) setViewport(flow.viewport);
-      console.log('[canvas-persist] RESTORE complete');
     } catch (err) {
       console.error('Failed to restore canvas state:', err);
     } finally {
