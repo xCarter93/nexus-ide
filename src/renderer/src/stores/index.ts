@@ -6,8 +6,9 @@ import { createEditorSlice, type EditorSlice } from './editor.slice';
 import { createTerminalSlice, type TerminalSlice } from './terminal.slice';
 import { createAgentSlice, type AgentSlice } from './agent.slice';
 import { createSettingsSlice, type SettingsSlice } from './settings.slice';
+import { createProjectSlice, type ProjectSlice } from './project.slice';
 
-export type AppStore = CanvasSlice & EditorSlice & TerminalSlice & AgentSlice & SettingsSlice;
+export type AppStore = CanvasSlice & EditorSlice & TerminalSlice & AgentSlice & SettingsSlice & ProjectSlice;
 
 export const useAppStore = create<AppStore>()(
   persist(
@@ -17,6 +18,7 @@ export const useAppStore = create<AppStore>()(
       ...createTerminalSlice(...a),
       ...createAgentSlice(...a),
       ...createSettingsSlice(...a),
+      ...createProjectSlice(...a),
     }),
     {
       name: 'nexus-app-store',
@@ -43,3 +45,6 @@ export const useSettings = () => useAppStore((s) => s.settings);
 export const useOnNodesChange = () => useAppStore((s) => s.onNodesChange);
 export const useOnEdgesChange = () => useAppStore((s) => s.onEdgesChange);
 export const useOnConnect = () => useAppStore((s) => s.onConnect);
+export const useOpenProjects = () => useAppStore((s) => s.openProjects);
+export const useShowHiddenFiles = () => useAppStore((s) => s.showHiddenFiles);
+export const useTreeData = (projectId: string) => useAppStore((s) => s.treeData[projectId] ?? []);
