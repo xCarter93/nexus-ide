@@ -13,6 +13,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, 'src/renderer/src'),
       '@renderer': path.resolve(__dirname, 'src/renderer/src'),
+      '@nexus-ide/shared': path.resolve(__dirname, 'packages/shared/src'),
     },
   },
 });
