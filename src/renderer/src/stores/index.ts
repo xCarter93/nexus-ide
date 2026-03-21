@@ -49,3 +49,6 @@ export const useOpenProjects = () => useAppStore((s) => s.openProjects);
 export const useShowHiddenFiles = (projectId: string) => useAppStore((s) => s.showHiddenFiles[projectId] ?? true);
 const EMPTY_TREE: never[] = [];
 export const useTreeData = (projectId: string) => useAppStore((s) => s.treeData[projectId] ?? EMPTY_TREE);
+export const useActiveProjectId = () => useAppStore((s) => s.activeProjectId);
+export const usePinnedProjects = () => useAppStore((s) => s.pinnedProjects);
+export const useRecentProjects = () => useAppStore((s) => s.recentProjects);

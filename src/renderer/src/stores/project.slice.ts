@@ -3,12 +3,22 @@ import { nanoid } from 'nanoid';
 import type { ProjectInfo, FileEntry } from '@nexus-ide/shared';
 import type { AppStore } from './index';
 
+export interface RecentProject {
+  id: string;
+  name: string;
+  rootPath: string;
+  lastOpened: number;
+}
+
 export interface ProjectSlice {
   // State
   openProjects: ProjectInfo[];
   showHiddenFiles: Record<string, boolean>; // projectId -> show hidden files
   expandedFolders: Record<string, Set<string>>; // projectId -> set of expanded folder paths
   treeData: Record<string, FileEntry[]>; // projectId -> root-level entries
+  activeProjectId: string | null; // null = canvas mode, string = IDE mode
+  pinnedProjects: string[]; // project IDs that persist across restarts
+  recentProjects: RecentProject[];
 
   // Actions
   openProject: (rootPath: string) => string; // returns projectId
@@ -19,13 +29,19 @@ export interface ProjectSlice {
   addExpandedFolder: (projectId: string, folderPath: string) => void;
   removeExpandedFolder: (projectId: string, folderPath: string) => void;
   collapseAllFolders: (projectId: string) => void;
+  setActiveProject: (projectId: string | null) => void;
+  togglePinProject: (projectId: string) => void;
+  addRecentProject: (project: { id: string; name: string; rootPath: string }) => void;
 }
 
-export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = (set) => ({
+export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = (set, get) => ({
   openProjects: [],
   showHiddenFiles: {}, // per-project, defaults to true
   expandedFolders: {},
   treeData: {},
+  activeProjectId: null,
+  pinnedProjects: [],
+  recentProjects: [],
 
   openProject: (rootPath: string) => {
     const id = nanoid();
@@ -36,6 +52,7 @@ export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = 
       treeData: { ...state.treeData, [id]: [] },
       expandedFolders: { ...state.expandedFolders, [id]: new Set() },
     }));
+    get().addRecentProject({ id, name, rootPath });
     return id;
   },
 
@@ -108,5 +125,30 @@ export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = 
     set((state) => ({
       expandedFolders: { ...state.expandedFolders, [projectId]: new Set() },
     }));
+  },
+
+  setActiveProject: (projectId: string | null) => {
+    set({ activeProjectId: projectId });
+  },
+
+  togglePinProject: (projectId: string) => {
+    set((state) => {
+      const isPinned = state.pinnedProjects.includes(projectId);
+      return {
+        pinnedProjects: isPinned
+          ? state.pinnedProjects.filter((id) => id !== projectId)
+          : [...state.pinnedProjects, projectId],
+      };
+    });
+  },
+
+  addRecentProject: (project: { id: string; name: string; rootPath: string }) => {
+    set((state) => {
+      const entry: RecentProject = { ...project, lastOpened: Date.now() };
+      const filtered = state.recentProjects.filter((r) => r.rootPath !== project.rootPath);
+      return {
+        recentProjects: [entry, ...filtered].slice(0, 10),
+      };
+    });
   },
 });

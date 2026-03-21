@@ -26,6 +26,7 @@ export interface CanvasSlice {
 
   // Custom actions
   addNode: (type: string, position: { x: number; y: number }) => string;
+  addProjectToCanvas: (projectId: string, name: string, position: { x: number; y: number }) => void;
   removeNode: (id: string) => void;
   selectNodes: (ids: string[]) => void;
   setViewport: (viewport: { x: number; y: number; zoom: number }) => void;
@@ -58,6 +59,34 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
     };
     set((state) => ({ nodes: [...state.nodes, newNode] }));
     return id;
+  },
+
+  addProjectToCanvas: (projectId, name, position) => {
+    const isolateId = `isolate-${projectId}`;
+    const cardId = `card-${projectId}`;
+
+    const isolateNode: Node = {
+      id: isolateId,
+      type: 'projectIsolate',
+      position,
+      data: { label: name, projectId },
+      style: { width: 260, height: 160 },
+    };
+
+    const cardNode: Node = {
+      id: cardId,
+      type: 'projectCard',
+      position: { x: 24, y: 30 },
+      parentId: isolateId,
+      extent: 'parent' as const,
+      expandParent: true,
+      data: { label: name, projectId },
+    };
+
+    // CRITICAL: Parent (isolateNode) must appear before child (cardNode) in array
+    set((state) => ({
+      nodes: [...state.nodes, isolateNode, cardNode],
+    }));
   },
 
   removeNode: (id) =>
