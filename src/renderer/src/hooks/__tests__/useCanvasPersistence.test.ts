@@ -31,7 +31,7 @@ const mockSetNodes = vi.fn();
 const mockSetEdges = vi.fn();
 const mockSetViewport = vi.fn();
 
-vi.mock('@/stores', () => ({
+vi.mock('@renderer/stores', () => ({
   useAppStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({
       setNodes: mockSetNodes,
