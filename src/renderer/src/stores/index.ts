@@ -1,0 +1,42 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { ipcStorage } from './persistence';
+import { createCanvasSlice, type CanvasSlice } from './canvas.slice';
+import { createEditorSlice, type EditorSlice } from './editor.slice';
+import { createTerminalSlice, type TerminalSlice } from './terminal.slice';
+import { createAgentSlice, type AgentSlice } from './agent.slice';
+import { createSettingsSlice, type SettingsSlice } from './settings.slice';
+
+export type AppStore = CanvasSlice & EditorSlice & TerminalSlice & AgentSlice & SettingsSlice;
+
+export const useAppStore = create<AppStore>()(
+  persist(
+    (...a) => ({
+      ...createCanvasSlice(...a),
+      ...createEditorSlice(...a),
+      ...createTerminalSlice(...a),
+      ...createAgentSlice(...a),
+      ...createSettingsSlice(...a),
+    }),
+    {
+      name: 'nexus-app-store',
+      storage: createJSONStorage(() => ipcStorage),
+      // Only persist settings slice for now -- canvas/editor/terminal/agent
+      // will use dedicated persistence strategies in later phases
+      partialize: (state) => ({
+        settings: state.settings,
+      }),
+    }
+  )
+);
+
+// Selector hooks -- components import these, NOT useAppStore directly
+export const useNodes = () => useAppStore((s) => s.nodes);
+export const useEdges = () => useAppStore((s) => s.edges);
+export const useSelectedNodeIds = () => useAppStore((s) => s.selectedNodeIds);
+export const useViewport = () => useAppStore((s) => s.viewport);
+export const useOpenTabs = () => useAppStore((s) => s.openTabs);
+export const useActiveTabId = () => useAppStore((s) => s.activeTabId);
+export const useSessions = () => useAppStore((s) => s.sessions);
+export const useAgentSessions = () => useAppStore((s) => s.agentSessions);
+export const useSettings = () => useAppStore((s) => s.settings);
