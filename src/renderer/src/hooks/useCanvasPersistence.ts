@@ -11,12 +11,16 @@ const DEFAULT_DEBOUNCE_MS = 1000;
  *
  * Must be called inside a ReactFlowProvider (needs useReactFlow).
  *
+ * Subscribes to Zustand store changes (nodes, edges, viewport) so saves fire
+ * for both React Flow callbacks AND programmatic mutations (addNode, removeNode).
+ *
  * Restore waits for Zustand persist hydration to complete first, avoiding a
  * race where rehydration would overwrite restored canvas data with empty defaults.
  */
 export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
   const rfInstance = useReactFlow();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const restoredRef = useRef(false);
   const setNodes = useAppStore((s) => s.setNodes);
   const setEdges = useAppStore((s) => s.setEdges);
   const setViewport = useAppStore((s) => s.setViewport);
@@ -43,6 +47,8 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
       if (flow.viewport) setViewport(flow.viewport);
     } catch (err) {
       console.error('Failed to restore canvas state:', err);
+    } finally {
+      restoredRef.current = true;
     }
   }, [setNodes, setEdges, setViewport]);
 
@@ -59,6 +65,25 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
       return unsub;
     }
   }, [restore]);
+
+  // Subscribe to store changes for nodes/edges/viewport and auto-save.
+  // This catches programmatic mutations (addNode, removeNode, onConnect)
+  // that don't trigger React Flow's onNodesChange callback.
+  useEffect(() => {
+    const unsub = useAppStore.subscribe(
+      (state, prevState) => {
+        if (!restoredRef.current) return;
+        if (
+          state.nodes !== prevState.nodes ||
+          state.edges !== prevState.edges ||
+          state.viewport !== prevState.viewport
+        ) {
+          scheduleSave();
+        }
+      },
+    );
+    return unsub;
+  }, [scheduleSave]);
 
   // Cleanup: flush pending save on unmount
   useEffect(() => {

@@ -45,6 +45,7 @@ vi.mock('@renderer/stores', () => {
       return () => {};
     },
   };
+  storeFn.subscribe = () => () => {};
   return { useAppStore: storeFn };
 });
 
