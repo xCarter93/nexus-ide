@@ -1,0 +1,69 @@
+import { type FC, useState, useEffect, useCallback } from 'react';
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@renderer/components/ui/command';
+
+interface Command {
+  id: string;
+  label: string;
+  action: () => void;
+}
+
+const commands: Command[] = [
+  {
+    id: 'toggle-devtools',
+    label: 'Toggle Developer Tools',
+    action: () => {
+      // DevTools toggle via keyboard shortcut -- Electron handles Cmd+Option+I natively.
+      // A dedicated IPC channel (devtools:toggle) can be added in a future phase.
+    },
+  },
+  {
+    id: 'reload-window',
+    label: 'Reload Window',
+    action: () => {
+      window.location.reload();
+    },
+  },
+];
+
+export const CommandPalette: FC = () => {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'P' && e.metaKey && e.shiftKey) {
+        e.preventDefault();
+        setOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const runCommand = useCallback((command: Command) => {
+    setOpen(false);
+    command.action();
+  }, []);
+
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen}>
+      <CommandInput placeholder="Type a command..." />
+      <CommandList>
+        <CommandEmpty>No results found.</CommandEmpty>
+        <CommandGroup heading="General">
+          {commands.map((cmd) => (
+            <CommandItem key={cmd.id} onSelect={() => runCommand(cmd)}>
+              {cmd.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  );
+};
