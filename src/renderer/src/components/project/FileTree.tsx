@@ -40,7 +40,7 @@ export function FileTree({ projectId, rootPath }: FileTreeProps) {
   const onToggle = useCallback(async (id: string) => {
     // id is the full path. If opening, load children
     const node = treeRef.current?.get(id);
-    if (node && node.isOpen) {
+    if (node && !node.isOpen) {
       collapseFolder(id);
     } else {
       await loadChildren(id);
