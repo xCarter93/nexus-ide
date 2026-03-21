@@ -9,13 +9,24 @@ import {
   CommandList,
 } from '@renderer/components/ui/command';
 
-interface Command {
+interface CommandDef {
   id: string;
   label: string;
   action: () => void;
 }
 
-const commands: Command[] = [
+const commands: CommandDef[] = [
+  {
+    id: 'open-folder',
+    label: 'Open Folder',
+    action: async () => {
+      const folderPath = await window.nexus.invoke('fs:open-folder-dialog');
+      if (folderPath) {
+        // Dispatch a custom event that CanvasToolbar or Canvas can listen to
+        window.dispatchEvent(new CustomEvent('nexus:open-project', { detail: { folderPath } }));
+      }
+    },
+  },
   {
     id: 'toggle-devtools',
     label: 'Toggle Developer Tools',
@@ -47,7 +58,7 @@ export const CommandPalette: FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const runCommand = useCallback((command: Command) => {
+  const runCommand = useCallback((command: CommandDef) => {
     setOpen(false);
     command.action();
   }, []);

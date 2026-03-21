@@ -1,4 +1,4 @@
-import { memo, useCallback, useState, type FC } from 'react';
+import { memo, useCallback, useEffect, useState, type FC } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { FolderOpen, FileCode, Terminal, Bot, Globe, type LucideIcon } from 'lucide-react';
 import { Button } from '@renderer/components/ui/button';
@@ -18,7 +18,7 @@ interface NodeTypeButton {
 }
 
 const nodeTypeButtons: NodeTypeButton[] = [
-  { type: 'project', icon: FolderOpen, label: 'Add Project Node', hoverColor: 'oklch(0.65 0.17 155)' },
+  { type: 'project', icon: FolderOpen, label: 'Open Project', hoverColor: 'oklch(0.65 0.17 155)' },
   { type: 'editor', icon: FileCode, label: 'Add Editor Node', hoverColor: 'oklch(0.65 0.17 240)' },
   { type: 'terminal', icon: Terminal, label: 'Add Terminal Node', hoverColor: 'oklch(0.65 0.17 55)' },
   { type: 'agent', icon: Bot, label: 'Add Agent Node', hoverColor: 'oklch(0.65 0.17 300)' },
@@ -58,12 +58,40 @@ function ToolbarButton({
   );
 }
 
+async function openProjectFlow(rfInstance: ReturnType<typeof useReactFlow>) {
+  const folderPath = await window.nexus.invoke('fs:open-folder-dialog');
+  if (!folderPath) return;
+
+  const store = useAppStore.getState();
+  const projectId = store.openProject(folderPath);
+  const center = rfInstance.screenToFlowPosition({
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2,
+  });
+  const offset = {
+    x: center.x + (Math.random() - 0.5) * 100,
+    y: center.y + (Math.random() - 0.5) * 100,
+  };
+  const nodeId = store.addNode('project', offset);
+  const folderName = folderPath.split('/').pop() || 'Project';
+  store.setNodes(
+    store.nodes.map((n) =>
+      n.id === nodeId ? { ...n, data: { ...n.data, label: folderName, projectId, rootPath: folderPath } } : n
+    )
+  );
+}
+
 const CanvasToolbarComponent: FC = () => {
   const rfInstance = useReactFlow();
   const addNode = useAppStore((s) => s.addNode);
 
   const handleAddNode = useCallback(
-    (type: string) => {
+    async (type: string) => {
+      if (type === 'project') {
+        await openProjectFlow(rfInstance);
+        return;
+      }
+
       const center = rfInstance.screenToFlowPosition({
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
@@ -77,6 +105,18 @@ const CanvasToolbarComponent: FC = () => {
     },
     [rfInstance, addNode],
   );
+
+  // Register Cmd+O keyboard shortcut for opening projects
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'o' && e.metaKey && !e.shiftKey) {
+        e.preventDefault();
+        openProjectFlow(rfInstance);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [rfInstance]);
 
   return (
     <TooltipProvider delayDuration={500}>

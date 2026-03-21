@@ -4,6 +4,7 @@ import {
   Background,
   BackgroundVariant,
   ReactFlowProvider,
+  useReactFlow,
   type NodeChange,
   type EdgeChange,
   type Connection,
@@ -18,6 +19,42 @@ import { CanvasToolbar } from './CanvasToolbar';
 import { CanvasContextMenu } from './CanvasContextMenu';
 import { nodeTypes } from './nodes';
 import { edgeTypes } from './edges';
+
+const WelcomeOverlay: FC = () => {
+  const rfInstance = useReactFlow();
+
+  const handleOpenFolder = async () => {
+    const folderPath = await window.nexus.invoke('fs:open-folder-dialog');
+    if (folderPath) {
+      const store = useAppStore.getState();
+      const projectId = store.openProject(folderPath);
+      const center = rfInstance.screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      });
+      const nodeId = store.addNode('project', center);
+      const folderName = folderPath.split('/').pop() || 'Project';
+      store.setNodes(
+        store.nodes.map((n) =>
+          n.id === nodeId ? { ...n, data: { ...n.data, label: folderName, projectId, rootPath: folderPath } } : n
+        )
+      );
+    }
+  };
+
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+      <h2 className="text-ide-display font-semibold text-foreground">Welcome to Nexus</h2>
+      <p className="text-ide-body text-muted-foreground mt-2">Open a project folder to get started.</p>
+      <button
+        className="pointer-events-auto mt-4 px-4 py-2 bg-primary text-primary-foreground rounded-[var(--radius)] text-ide-body hover:bg-primary/90"
+        onClick={handleOpenFolder}
+      >
+        Open Folder
+      </button>
+    </div>
+  );
+};
 
 const CanvasInner: FC = () => {
   const nodes = useAppStore((s) => s.nodes);
@@ -96,16 +133,7 @@ const CanvasInner: FC = () => {
         <CanvasControls />
       </ReactFlow>
 
-      {nodes.length === 0 && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <h2 className="text-ide-display font-semibold text-foreground">
-            Your workspace is empty
-          </h2>
-          <p className="text-ide-body text-muted-foreground mt-2">
-            Right-click or use the toolbar above to add your first node.
-          </p>
-        </div>
-      )}
+      {nodes.length === 0 && <WelcomeOverlay />}
     </div>
     </CanvasContextMenu>
   );

@@ -4,6 +4,7 @@ import { ActivityBar } from './ActivityBar';
 import { StatusBar } from './StatusBar';
 import { CommandPalette } from './CommandPalette';
 import { Canvas } from './canvas/Canvas';
+import { Toaster } from '@renderer/components/ui/sonner';
 
 export const AppShell: FC = () => {
   return (
@@ -15,6 +16,7 @@ export const AppShell: FC = () => {
       </div>
       <StatusBar />
       <CommandPalette />
+      <Toaster />
     </div>
   );
 };
