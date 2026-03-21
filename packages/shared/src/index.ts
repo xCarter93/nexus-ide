@@ -1,3 +1,18 @@
-// @nexus-ide/shared - Shared types and IPC contracts
-// IPC channel types will be added in Plan 02
-export {};
+export type {
+  IpcInvokeChannels,
+  IpcEventChannels,
+} from './ipc-channels';
+
+export type {
+  InvokeChannel,
+  EventChannel,
+  InvokeArgs,
+  InvokeReturn,
+  EventData,
+} from './ipc-types';
+
+export type {
+  NodeData,
+  EdgeData,
+  WorkspaceState,
+} from './domain-types';
