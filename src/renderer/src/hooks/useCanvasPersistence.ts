@@ -10,6 +10,9 @@ const DEFAULT_DEBOUNCE_MS = 1000;
  * IPC bridge, with debounced saves and automatic restore on mount.
  *
  * Must be called inside a ReactFlowProvider (needs useReactFlow).
+ *
+ * Restore waits for Zustand persist hydration to complete first, avoiding a
+ * race where rehydration would overwrite restored canvas data with empty defaults.
  */
 export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
   const rfInstance = useReactFlow();
@@ -21,7 +24,8 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
   const save = useCallback(async () => {
     if (!rfInstance) return;
     const flow = rfInstance.toObject();
-    await window.nexus.invoke('store:set', STORAGE_KEY, JSON.stringify(flow));
+    // SqliteStore.set() already calls JSON.stringify, so pass the object directly
+    await window.nexus.invoke('store:set', STORAGE_KEY, flow);
   }, [rfInstance]);
 
   const scheduleSave = useCallback(() => {
@@ -33,7 +37,7 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
     try {
       const raw = await window.nexus.invoke('store:get', STORAGE_KEY);
       if (raw == null) return;
-      const flow = JSON.parse(String(raw));
+      const flow = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (flow.nodes) setNodes(flow.nodes);
       if (flow.edges) setEdges(flow.edges);
       if (flow.viewport) setViewport(flow.viewport);
@@ -42,9 +46,18 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
     }
   }, [setNodes, setEdges, setViewport]);
 
-  // Restore on mount
+  // Restore after Zustand persist hydration completes to avoid race condition
+  // where rehydration overwrites restored canvas state with empty defaults
   useEffect(() => {
-    restore();
+    if (useAppStore.persist.hasHydrated()) {
+      restore();
+    } else {
+      const unsub = useAppStore.persist.onFinishHydration(() => {
+        restore();
+        unsub();
+      });
+      return unsub;
+    }
   }, [restore]);
 
   // Cleanup: flush pending save on unmount

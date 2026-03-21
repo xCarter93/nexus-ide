@@ -31,14 +31,22 @@ const mockSetNodes = vi.fn();
 const mockSetEdges = vi.fn();
 const mockSetViewport = vi.fn();
 
-vi.mock('@renderer/stores', () => ({
-  useAppStore: (selector: (s: Record<string, unknown>) => unknown) =>
+vi.mock('@renderer/stores', () => {
+  const storeFn = (selector: (s: Record<string, unknown>) => unknown) =>
     selector({
       setNodes: mockSetNodes,
       setEdges: mockSetEdges,
       setViewport: mockSetViewport,
-    }),
-}));
+    });
+  storeFn.persist = {
+    hasHydrated: () => true,
+    onFinishHydration: (cb: () => void) => {
+      cb();
+      return () => {};
+    },
+  };
+  return { useAppStore: storeFn };
+});
 
 // Import hook after mocks are set up
 import { useCanvasPersistence } from '../useCanvasPersistence';
@@ -53,7 +61,7 @@ describe('useCanvasPersistence', () => {
     vi.useRealTimers();
   });
 
-  it('save() calls store:set with canvas-state key and serialized flow data', async () => {
+  it('save() calls store:set with canvas-state key and flow object', async () => {
     mockInvoke.mockResolvedValue(undefined);
 
     const { result } = renderHook(() => useCanvasPersistence(500));
@@ -62,13 +70,12 @@ describe('useCanvasPersistence', () => {
       await result.current.save();
     });
 
-    expect(mockInvoke).toHaveBeenCalledWith(
-      'store:set',
-      'canvas-state',
-      expect.any(String),
-    );
+    const setCall = mockInvoke.mock.calls.find((c) => c[0] === 'store:set');
+    expect(setCall).toBeDefined();
+    expect(setCall![1]).toBe('canvas-state');
 
-    const savedData = JSON.parse(mockInvoke.mock.calls.find((c) => c[0] === 'store:set')![2]);
+    // save() passes the object directly (SqliteStore.set handles serialization)
+    const savedData = setCall![2];
     expect(savedData.nodes).toHaveLength(1);
     expect(savedData.nodes[0].id).toBe('n1');
     expect(savedData.edges).toHaveLength(1);
@@ -149,7 +156,7 @@ describe('useCanvasPersistence', () => {
     expect(setCalls).toHaveLength(1);
   });
 
-  it('save() serializes rfInstance.toObject() data correctly', async () => {
+  it('save() passes rfInstance.toObject() data directly without double-serialization', async () => {
     mockInvoke.mockResolvedValue(undefined);
 
     const { result } = renderHook(() => useCanvasPersistence(500));
@@ -163,8 +170,10 @@ describe('useCanvasPersistence', () => {
     const setCall = mockInvoke.mock.calls.find((c) => c[0] === 'store:set');
     expect(setCall).toBeDefined();
 
-    const serialized = JSON.parse(setCall![2]);
-    expect(serialized).toEqual({
+    // Should be an object, not a JSON string
+    const savedData = setCall![2];
+    expect(typeof savedData).toBe('object');
+    expect(savedData).toEqual({
       nodes: [{ id: 'n1', type: 'project', position: { x: 100, y: 200 }, data: { label: 'Test' } }],
       edges: [{ id: 'e1', source: 'n1', target: 'n2' }],
       viewport: { x: 0, y: 0, zoom: 1 },
