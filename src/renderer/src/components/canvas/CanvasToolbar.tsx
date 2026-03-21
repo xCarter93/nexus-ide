@@ -18,7 +18,7 @@ interface NodeTypeButton {
 }
 
 const nodeTypeButtons: NodeTypeButton[] = [
-  { type: 'project', icon: FolderOpen, label: 'Open Project', hoverColor: 'oklch(0.65 0.17 155)' },
+  { type: 'projectCard', icon: FolderOpen, label: 'Open Project', hoverColor: 'oklch(0.65 0.17 155)' },
   { type: 'editor', icon: FileCode, label: 'Add Editor Node', hoverColor: 'oklch(0.65 0.17 240)' },
   { type: 'terminal', icon: Terminal, label: 'Add Terminal Node', hoverColor: 'oklch(0.65 0.17 55)' },
   { type: 'agent', icon: Bot, label: 'Add Agent Node', hoverColor: 'oklch(0.65 0.17 300)' },
@@ -76,14 +76,10 @@ async function openProjectFlow(rfInstance: ReturnType<typeof useReactFlow>, fold
     x: center.x + (Math.random() - 0.5) * 100,
     y: center.y + (Math.random() - 0.5) * 100,
   };
-  const nodeId = store.addNode('project', offset);
   const folderName = folderPath.split('/').pop() || 'Project';
-  const latest = useAppStore.getState();
-  latest.setNodes(
-    latest.nodes.map((n) =>
-      n.id === nodeId ? { ...n, data: { ...n.data, label: folderName, projectId, rootPath: folderPath } } : n
-    )
-  );
+
+  // Use getState() again after openProject to avoid stale state
+  useAppStore.getState().addProjectToCanvas(projectId, folderName, offset);
 }
 
 const CanvasToolbarComponent: FC = () => {
@@ -92,7 +88,7 @@ const CanvasToolbarComponent: FC = () => {
 
   const handleAddNode = useCallback(
     async (type: string) => {
-      if (type === 'project') {
+      if (type === 'projectCard') {
         await openProjectFlow(rfInstance);
         return;
       }

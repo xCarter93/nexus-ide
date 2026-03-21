@@ -32,14 +32,8 @@ const WelcomeOverlay: FC = () => {
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
       });
-      const nodeId = store.addNode('project', center);
       const folderName = folderPath.split('/').pop() || 'Project';
-      const latest = useAppStore.getState();
-      latest.setNodes(
-        latest.nodes.map((n) =>
-          n.id === nodeId ? { ...n, data: { ...n.data, label: folderName, projectId, rootPath: folderPath } } : n
-        )
-      );
+      useAppStore.getState().addProjectToCanvas(projectId, folderName, center);
     }
   };
 
