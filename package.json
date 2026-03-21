@@ -12,14 +12,15 @@
     "test": "turbo test"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "typescript": "^5.9.3",
-    "electron-vite": "^5.0.0",
-    "@vitejs/plugin-react": "^4.5.2",
+    "@electron-toolkit/utils": "^4.0.0",
     "@electron/rebuild": "^4.0.3",
-    "turbo": "^2.8.20",
     "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0"
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.5.2",
+    "electron": "^33.0.0",
+    "electron-vite": "^5.0.0",
+    "turbo": "^2.8.20",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "react": "^19.0.0",
