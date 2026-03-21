@@ -34,8 +34,9 @@ const WelcomeOverlay: FC = () => {
       });
       const nodeId = store.addNode('project', center);
       const folderName = folderPath.split('/').pop() || 'Project';
-      store.setNodes(
-        store.nodes.map((n) =>
+      const latest = useAppStore.getState();
+      latest.setNodes(
+        latest.nodes.map((n) =>
           n.id === nodeId ? { ...n, data: { ...n.data, label: folderName, projectId, rootPath: folderPath } } : n
         )
       );
