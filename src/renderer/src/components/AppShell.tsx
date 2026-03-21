@@ -3,7 +3,7 @@ import { TitleBar } from './TitleBar';
 import { ActivityBar } from './ActivityBar';
 import { StatusBar } from './StatusBar';
 import { CommandPalette } from './CommandPalette';
-import { CanvasPlaceholder } from './CanvasPlaceholder';
+import { Canvas } from './canvas/Canvas';
 
 export const AppShell: FC = () => {
   return (
@@ -11,7 +11,7 @@ export const AppShell: FC = () => {
       <TitleBar />
       <div className="flex flex-1 overflow-hidden">
         <ActivityBar />
-        <CanvasPlaceholder />
+        <Canvas />
       </div>
       <StatusBar />
       <CommandPalette />

@@ -1,14 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { create } from 'zustand';
+import { create, type StateCreator } from 'zustand';
 import { createCanvasSlice, type CanvasSlice } from '../canvas.slice';
 
 // Create a test-local store using only the canvas slice.
-// We cast through unknown to satisfy the AppStore generic constraint,
+// We cast the StateCreator to work with CanvasSlice alone,
 // since in tests we only exercise canvas slice functionality.
 function createTestStore() {
-  return create<CanvasSlice>()((...a) =>
-    (createCanvasSlice as unknown as typeof createCanvasSlice)(...a)
-  );
+  const sliceCreator = createCanvasSlice as unknown as StateCreator<CanvasSlice>;
+  return create<CanvasSlice>()(sliceCreator);
 }
 
 describe('canvas.slice', () => {

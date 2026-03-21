@@ -151,3 +151,55 @@
     padding: 0;
   }
 }
+
+/* React Flow theme overrides for Nexus dark theme */
+.react-flow__controls {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px oklch(0 0 0 / 20%);
+}
+
+.react-flow__controls-button {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  fill: var(--foreground);
+  width: 28px;
+  height: 28px;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--accent);
+}
+
+.react-flow__minimap {
+  box-shadow: 0 2px 8px oklch(0 0 0 / 20%);
+}
+
+.react-flow__edge-path {
+  stroke: oklch(0.723 0.014 214.4 / 40%);
+  stroke-width: 2;
+}
+
+.react-flow__edge-path:hover,
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: oklch(0.45 0.085 224.283);
+  stroke-width: 2.5;
+}
+
+.react-flow__handle {
+  width: 8px;
+  height: 8px;
+  background: var(--muted-foreground);
+  border: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.react-flow__node:hover .react-flow__handle {
+  opacity: 1;
+}
+
+.react-flow__handle.connecting {
+  background: var(--primary);
+}
