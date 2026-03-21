@@ -95,11 +95,11 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
     return unsub;
   }, [scheduleSave]);
 
-  // Cleanup: flush pending save on unmount
+  // Cleanup: flush pending save on unmount (only if restore has completed)
   useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      save();
+      if (restoredRef.current) save();
     };
   }, [save]);
 
