@@ -58,8 +58,12 @@ function ToolbarButton({
   );
 }
 
-async function openProjectFlow(rfInstance: ReturnType<typeof useReactFlow>) {
-  const folderPath = await window.nexus.invoke('fs:open-folder-dialog');
+async function openProjectFlow(rfInstance: ReturnType<typeof useReactFlow>, folderPath?: string) {
+  if (!folderPath) {
+    const selected = await window.nexus.invoke('fs:open-folder-dialog');
+    if (!selected) return;
+    folderPath = selected;
+  }
   if (!folderPath) return;
 
   const store = useAppStore.getState();
@@ -107,7 +111,7 @@ const CanvasToolbarComponent: FC = () => {
     [rfInstance, addNode],
   );
 
-  // Register Cmd+O keyboard shortcut for opening projects
+  // Register Cmd+O keyboard shortcut and nexus:open-project event for opening projects
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === 'o' && e.metaKey && !e.shiftKey) {
@@ -115,8 +119,18 @@ const CanvasToolbarComponent: FC = () => {
         openProjectFlow(rfInstance);
       }
     };
+    const handleOpenProjectEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ folderPath: string }>).detail;
+      if (detail?.folderPath) {
+        openProjectFlow(rfInstance, detail.folderPath);
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('nexus:open-project', handleOpenProjectEvent);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('nexus:open-project', handleOpenProjectEvent);
+    };
   }, [rfInstance]);
 
   return (
