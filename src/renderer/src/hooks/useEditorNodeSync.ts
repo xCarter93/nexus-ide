@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '@renderer/stores';
+import { getNextLinearPosition } from '@renderer/lib/isolate-bounds';
 
 /**
  * Syncs EditorNode lifecycle on the canvas with tab state:
@@ -27,13 +28,15 @@ export function useEditorNodeSync(projectId: string | null): void {
         (n) => n.type === 'projectIsolate' && n.id.includes(projectId)
       );
       if (isolateNode) {
+        const siblings = nodes.filter((n) => n.parentId === isolateNode.id);
+        const position = getNextLinearPosition(siblings);
         suppressRef.current = true;
         useAppStore.getState().setNodes([
           ...nodes,
           {
             id: editorNodeId,
             type: 'editor',
-            position: { x: 248, y: 30 },
+            position,
             parentId: isolateNode.id,
             extent: 'parent' as const,
             expandParent: true,

@@ -7,8 +7,8 @@ function ProjectIsolateComponent({ data }: NodeProps) {
     border: '1px dashed oklch(1 0 0 / 6%)',
     borderRadius: 'var(--radius-lg)',
     padding: 24,
-    minWidth: 260,
-    minHeight: 160,
+    width: '100%',
+    height: '100%',
   };
 
   return (

@@ -70,7 +70,7 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
       type: 'projectIsolate',
       position,
       data: { label: name, projectId },
-      style: { minWidth: 260, minHeight: 160 },
+      style: { width: 260, height: 160, minWidth: 260, minHeight: 160 },
     };
 
     const cardNode: Node = {

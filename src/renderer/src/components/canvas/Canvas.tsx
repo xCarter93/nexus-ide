@@ -1,4 +1,4 @@
-import { type FC, useCallback } from 'react';
+import { type FC, useCallback, useRef } from 'react';
 import {
   ReactFlow,
   Background,
@@ -12,6 +12,7 @@ import '@xyflow/react/dist/style.css';
 
 import { useAppStore } from '../../stores';
 import { useCanvasPersistence } from '../../hooks/useCanvasPersistence';
+import { computeIsolateBounds } from '@renderer/lib/isolate-bounds';
 import { CanvasMinimap } from './CanvasMinimap';
 import { CanvasControls } from './CanvasControls';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -31,12 +32,87 @@ const CanvasInner: FC = () => {
 
   const { scheduleSave } = useCanvasPersistence(1000);
 
+  const shrinkTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const recalculateIsolateBounds = useCallback(() => {
+    const currentNodes = useAppStore.getState().nodes;
+    const isolates = currentNodes.filter((n) => n.type === 'projectIsolate');
+    let needsUpdate = false;
+    let updatedNodes = currentNodes;
+
+    for (const isolate of isolates) {
+      const children = currentNodes.filter((n) => n.parentId === isolate.id);
+      const bounds = computeIsolateBounds(children);
+
+      const currentW = (isolate.style?.width as number) ?? 260;
+      const currentH = (isolate.style?.height as number) ?? 160;
+
+      const isExpanding = bounds.width > currentW + 1 || bounds.height > currentH + 1;
+      const isShrinking = bounds.width < currentW - 1 || bounds.height < currentH - 1;
+
+      if (isExpanding) {
+        // Expand immediately -- clear any pending shrink timer
+        if (shrinkTimerRef.current[isolate.id]) {
+          clearTimeout(shrinkTimerRef.current[isolate.id]);
+          delete shrinkTimerRef.current[isolate.id];
+        }
+        needsUpdate = true;
+        updatedNodes = updatedNodes.map((n) =>
+          n.id === isolate.id
+            ? {
+                ...n,
+                style: {
+                  ...n.style,
+                  width: bounds.width,
+                  height: bounds.height,
+                  minWidth: bounds.width,
+                  minHeight: bounds.height,
+                },
+              }
+            : n
+        );
+      } else if (isShrinking) {
+        // Debounce shrink by 250ms
+        if (shrinkTimerRef.current[isolate.id]) {
+          clearTimeout(shrinkTimerRef.current[isolate.id]);
+        }
+        shrinkTimerRef.current[isolate.id] = setTimeout(() => {
+          const latestNodes = useAppStore.getState().nodes;
+          const latestChildren = latestNodes.filter((n) => n.parentId === isolate.id);
+          const latestBounds = computeIsolateBounds(latestChildren);
+          useAppStore.getState().setNodes(
+            latestNodes.map((n) =>
+              n.id === isolate.id
+                ? {
+                    ...n,
+                    style: {
+                      ...n.style,
+                      width: latestBounds.width,
+                      height: latestBounds.height,
+                      minWidth: latestBounds.width,
+                      minHeight: latestBounds.height,
+                    },
+                  }
+                : n
+            )
+          );
+          delete shrinkTimerRef.current[isolate.id];
+        }, 250);
+      }
+    }
+
+    if (needsUpdate) {
+      useAppStore.getState().setNodes(updatedNodes);
+    }
+  }, []);
+
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       onNodesChangeStore(changes);
+      recalculateIsolateBounds();
       scheduleSave();
     },
-    [onNodesChangeStore, scheduleSave],
+    [onNodesChangeStore, recalculateIsolateBounds, scheduleSave],
   );
 
   const onEdgesChange = useCallback(
