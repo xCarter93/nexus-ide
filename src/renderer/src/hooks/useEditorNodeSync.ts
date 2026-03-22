@@ -43,9 +43,27 @@ export function useEditorNodeSync(projectId: string | null): void {
             data: { label: 'Editor', projectId },
           },
         ]);
+
+        // Auto-create edge from project card to new editor node
+        const cardId = `card-${projectId}`;
+        const currentEdges = useAppStore.getState().edges;
+        useAppStore.getState().setEdges([
+          ...currentEdges,
+          {
+            id: `edge-${cardId}-${editorNodeId}`,
+            source: cardId,
+            target: editorNodeId,
+            type: 'bezier',
+          },
+        ]);
       }
     } else if (projectTabs.length === 0 && editorNodeExists) {
       suppressRef.current = true;
+      // Remove editor node and its edges
+      const currentEdges = useAppStore.getState().edges;
+      useAppStore.getState().setEdges(
+        currentEdges.filter((e) => e.source !== editorNodeId && e.target !== editorNodeId)
+      );
       useAppStore.getState().setNodes(nodes.filter((n) => n.id !== editorNodeId));
     }
   }, [projectId, tabs]);
