@@ -1,9 +1,9 @@
-import { forwardRef, useState, type MouseEvent, type DragEvent } from 'react';
+import React, { forwardRef, useState, type MouseEvent, type DragEvent } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib/utils';
 import type { EditorTab } from '@renderer/stores/editor.slice';
 
-interface TabProps {
+interface TabProps extends React.ComponentPropsWithoutRef<'div'> {
   tab: EditorTab;
   isActive: boolean;
   groupId: string;
@@ -14,7 +14,7 @@ interface TabProps {
 }
 
 export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
-  { tab, isActive, groupId, index, onActivate, onClose, onDoubleClick },
+  { tab, isActive, groupId, index, onActivate, onClose, onDoubleClick, ...rest },
   ref
 ) {
   const [isHovered, setIsHovered] = useState(false);
@@ -48,10 +48,12 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
   return (
     <div
       ref={ref}
+      {...rest}
       role="tab"
-      draggable={false}
+      draggable
       aria-selected={isActive}
       className={cn(
+        rest.className,
         'flex items-center gap-1 px-3 h-[36px] min-w-[80px] max-w-[200px] cursor-grab active:cursor-grabbing select-none shrink-0',
         isActive
           ? 'bg-background border-b-2 border-primary'
@@ -62,17 +64,7 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       onMouseDown={handleMouseDown}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      onPointerDown={(e) => {
-        if (e.button === 0) {
-          e.currentTarget.draggable = true;
-        } else {
-          e.currentTarget.draggable = false;
-        }
-      }}
       onDragStart={handleDragStart}
-      onDragEnd={(e) => {
-        e.currentTarget.draggable = false;
-      }}
     >
       <span
         className={cn(
