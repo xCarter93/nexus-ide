@@ -29,7 +29,15 @@ export const MonacoEditor = memo<MonacoEditorProps>(function MonacoEditor({
       // Get or create Monaco model
       const uri = monaco.Uri.file(filePath);
       let model = monaco.editor.getModel(uri);
-      if (!model) {
+      if (model) {
+        // If no editor currently has this model, it's orphaned -- reset to disk content
+        const existingEditors = monaco.editor.getEditors().filter(
+          (e) => e.getModel() === model
+        );
+        if (existingEditors.length === 0 && model.getValue() !== content) {
+          model.setValue(content);
+        }
+      } else {
         model = monaco.editor.createModel(content, language, uri);
       }
 
@@ -74,8 +82,18 @@ export const MonacoEditor = memo<MonacoEditorProps>(function MonacoEditor({
     return () => {
       disposed = true;
       if (editorRef.current) {
+        const model = editorRef.current.getModel();
         editorRef.current.dispose();
         editorRef.current = null;
+        // Dispose model if no other editor references it (split-view guard)
+        if (model) {
+          const otherEditors = monaco.editor.getEditors().filter(
+            (e) => e.getModel() === model
+          );
+          if (otherEditors.length === 0) {
+            model.dispose();
+          }
+        }
       }
     };
   }, [filePath, language, tabId]);
