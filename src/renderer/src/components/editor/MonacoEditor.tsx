@@ -41,6 +41,7 @@ monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
     2307, // Cannot find module '{0}' or its corresponding type declarations
     2304, // Cannot find name '{0}' (ambient types not loaded)
     2503, // Cannot find namespace '{0}'
+    2875, // This JSX tag requires the module path 'react/jsx-runtime' to exist
     7016, // Could not find a declaration file for module '{0}'
   ],
 });
@@ -51,6 +52,7 @@ monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
   diagnosticCodesToIgnore: [
     2307,
     2304,
+    2875, // This JSX tag requires the module path 'react/jsx-runtime' to exist
     7016,
   ],
 });
@@ -111,6 +113,7 @@ export const MonacoEditor = memo<MonacoEditorProps>(function MonacoEditor({
         tabSize: 2,
         scrollBeyondLastLine: false,
         padding: { top: 8 },
+        'semanticHighlighting.enabled': true,
       });
 
       editorRef.current = editor;
