@@ -4,16 +4,7 @@ import { BackToCanvas } from './BackToCanvas';
 import { FileTree, type FileTreeHandle } from '@renderer/components/project/FileTree';
 import { ProjectToolbar } from '@renderer/components/project/ProjectToolbar';
 import { useAppStore } from '@renderer/stores';
-
-const LANG_MAP: Record<string, string> = {
-  ts: 'typescript', tsx: 'typescriptreact', js: 'javascript', jsx: 'javascriptreact',
-  json: 'json', css: 'css', scss: 'scss', less: 'less',
-  html: 'html', htm: 'html', md: 'markdown', py: 'python',
-  rs: 'rust', go: 'go', java: 'java', c: 'c', cpp: 'cpp',
-  yml: 'yaml', yaml: 'yaml', toml: 'toml', xml: 'xml',
-  sh: 'shell', bash: 'shell', zsh: 'shell',
-  sql: 'sql', graphql: 'graphql', svg: 'xml',
-};
+import { detectLanguage } from '@renderer/lib/language-detect';
 
 interface IDESidebarProps {
   projectId: string;
@@ -25,8 +16,7 @@ export const IDESidebar: FC<IDESidebarProps> = ({ projectId }) => {
 
   const handleFileOpen = useCallback(
     (filePath: string, isDoubleClick: boolean) => {
-      const ext = filePath.split('.').pop()?.toLowerCase() ?? '';
-      const language = LANG_MAP[ext] ?? 'plaintext';
+      const language = detectLanguage(filePath);
       useAppStore.getState().openTab({
         filePath,
         language,

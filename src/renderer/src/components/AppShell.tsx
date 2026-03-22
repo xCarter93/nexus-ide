@@ -7,6 +7,7 @@ import { QuickSwitch } from './QuickSwitch';
 import { Canvas } from './canvas/Canvas';
 import { IDELayout } from './ide/IDELayout';
 import { Toaster } from '@renderer/components/ui/sonner';
+import { FileFinder } from './editor/FileFinder';
 import { useAppStore } from '@renderer/stores';
 
 export const AppShell: FC = () => {
@@ -41,6 +42,7 @@ export const AppShell: FC = () => {
       <StatusBar />
       <CommandPalette />
       <QuickSwitch />
+      <FileFinder />
       <Toaster />
     </div>
   );
