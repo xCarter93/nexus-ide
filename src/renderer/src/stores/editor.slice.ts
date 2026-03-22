@@ -276,7 +276,8 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
       if (g.id !== groupId) return g;
       const tabIds = [...g.tabIds];
       const [moved] = tabIds.splice(fromIndex, 1);
-      tabIds.splice(toIndex, 0, moved);
+      const adjustedTo = fromIndex < toIndex ? toIndex - 1 : toIndex;
+      tabIds.splice(adjustedTo, 0, moved);
       return { ...g, tabIds };
     });
 

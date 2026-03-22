@@ -61,7 +61,13 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       onMouseDown={handleMouseDown}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      draggable
+      onPointerDown={(e) => {
+        if (e.button === 0) {
+          e.currentTarget.draggable = true;
+        } else {
+          e.currentTarget.draggable = false;
+        }
+      }}
       onDragStart={handleDragStart}
     >
       <span

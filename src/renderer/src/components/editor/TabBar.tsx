@@ -43,9 +43,7 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
     const container = containerRef.current;
     if (!container) return tabIds.length;
 
-    const children = Array.from(container.children).filter(
-      (el) => el.getAttribute('role') === 'tab'
-    );
+    const children = Array.from(container.querySelectorAll('[role="tab"]'));
 
     for (let i = 0; i < children.length; i++) {
       const rect = children[i].getBoundingClientRect();
