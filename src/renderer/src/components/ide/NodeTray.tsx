@@ -1,20 +1,50 @@
-import { type FC } from 'react';
-import { Plus } from 'lucide-react';
+import { type FC, useCallback } from 'react';
+import { FileCode, Plus } from 'lucide-react';
+import * as monaco from 'monaco-editor';
 import { Button } from '@renderer/components/ui/button';
 import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip';
+import { useAppStore } from '@renderer/stores';
 
 interface NodeTrayProps {
   projectId: string;
 }
 
-export const NodeTray: FC<NodeTrayProps> = ({ projectId: _projectId }) => {
-  // In future phases, this will read satellite nodes from the canvas store
-  // For now, render an empty tray with the [+] add button
+export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
+  const tabCount = useAppStore(
+    (s) => Object.values(s.tabs).filter((t) => t.projectId === projectId).length
+  );
+
+  const activeFilename = useAppStore((s) => {
+    const group = s.splitGroups.find((g) => g.id === s.activeSplitGroupId);
+    const tab = group?.activeTabId ? s.tabs[group.activeTabId] : null;
+    return tab?.projectId === projectId ? tab.filePath.split('/').pop() ?? null : null;
+  });
+
+  const handleEditorChipClick = useCallback(() => {
+    const editors = monaco.editor.getEditors();
+    if (editors.length > 0) {
+      editors[0].focus();
+    }
+  }, []);
 
   return (
     <TooltipProvider delayDuration={300}>
       <div className="h-11 border-t border-border bg-card flex items-center gap-1 px-2">
-        {/* Node items will be populated when terminal/agent/browser nodes exist */}
+        {/* Editor chip -- visible when files are open */}
+        {tabCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleEditorChipClick}
+            className="h-7 px-2 gap-1.5 text-ide-label"
+          >
+            <FileCode className="h-3.5 w-3.5 text-[oklch(0.65_0.17_240)]" />
+            <span>Editor: {tabCount} file{tabCount !== 1 ? 's' : ''}</span>
+            {activeFilename && (
+              <span className="text-muted-foreground">&mdash; {activeFilename}</span>
+            )}
+          </Button>
+        )}
 
         {/* Spacer */}
         <div className="flex-1" />
