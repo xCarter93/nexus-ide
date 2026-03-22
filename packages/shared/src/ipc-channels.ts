@@ -31,6 +31,18 @@ export interface IpcInvokeChannels {
   'fs:create-file': { args: [filePath: string]; return: void };
   'fs:read-file': { args: [filePath: string]; return: string };
   'fs:write-file': { args: [filePath: string, content: string]; return: void };
+
+  // PTY terminal operations
+  'pty:spawn': {
+    args: [sessionId: string, cwd: string, cols: number, rows: number];
+    return: void;
+  };
+  'pty:write': { args: [sessionId: string, data: string]; return: void };
+  'pty:resize': {
+    args: [sessionId: string, cols: number, rows: number];
+    return: void;
+  };
+  'pty:kill': { args: [sessionId: string]; return: void };
 }
 
 // Event channels (main pushes to renderer, unidirectional)
@@ -39,4 +51,8 @@ export interface IpcEventChannels {
   'fs:changed': { projectId: string; events: WatchEvent[] };
   'shortcut:split-right': Record<string, never>;
   'shortcut:save-file': Record<string, never>;
+
+  // PTY terminal events
+  'pty:data': { sessionId: string; data: string };
+  'pty:exit': { sessionId: string; exitCode: number };
 }
