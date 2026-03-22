@@ -17,11 +17,12 @@ export interface FileTreeHandle {
 interface FileTreeProps {
   projectId: string;
   rootPath: string;
+  onFileOpen?: (filePath: string, isDoubleClick: boolean) => void;
 }
 
 const EMPTY_TREE: FileEntry[] = [];
 
-export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree({ projectId, rootPath }, ref) {
+export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree({ projectId, rootPath, onFileOpen }, ref) {
   const treeRef = useRef<TreeApi<FileEntry> | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 384, height: 400 });
@@ -160,6 +161,21 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
           openByDefault={false}
           disableEdit={true}
           onToggle={onToggle}
+          onSelect={(nodes) => {
+            // Single-click: open as preview (file nodes only)
+            if (onFileOpen && nodes.length === 1) {
+              const node = nodes[0];
+              if (node && node.isLeaf) {
+                onFileOpen(node.data.id, false);
+              }
+            }
+          }}
+          onActivate={(node) => {
+            // Double-click/Enter: open as persistent tab (file nodes only)
+            if (onFileOpen && node.isLeaf) {
+              onFileOpen(node.data.id, true);
+            }
+          }}
           onCreate={({ parentId, type }) => {
             const parentPath = parentId ?? rootPath;
             const name = type === 'internal' ? 'new-folder' : 'new-file';
