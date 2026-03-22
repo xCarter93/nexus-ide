@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAppStore } from '@renderer/stores';
 
 /**
@@ -8,28 +8,32 @@ import { useAppStore } from '@renderer/stores';
  */
 export function useEditorNodeSync(projectId: string | null): void {
   const tabs = useAppStore((s) => s.tabs);
-  const nodes = useAppStore((s) => s.nodes);
+  const suppressRef = useRef(false);
 
   useEffect(() => {
     if (!projectId) return;
+    if (suppressRef.current) {
+      suppressRef.current = false;
+      return;
+    }
 
     const projectTabs = Object.values(tabs).filter((t) => t.projectId === projectId);
     const editorNodeId = `editor-${projectId}`;
+    const nodes = useAppStore.getState().nodes;
     const editorNodeExists = nodes.some((n) => n.id === editorNodeId);
 
     if (projectTabs.length > 0 && !editorNodeExists) {
-      // Find the project's isolate to use as parent
       const isolateNode = nodes.find(
         (n) => n.type === 'projectIsolate' && n.id.includes(projectId)
       );
       if (isolateNode) {
-        const currentNodes = useAppStore.getState().nodes;
+        suppressRef.current = true;
         useAppStore.getState().setNodes([
-          ...currentNodes,
+          ...nodes,
           {
             id: editorNodeId,
             type: 'editor',
-            position: { x: 220, y: 10 },
+            position: { x: 248, y: 30 },
             parentId: isolateNode.id,
             extent: 'parent' as const,
             expandParent: true,
@@ -38,9 +42,8 @@ export function useEditorNodeSync(projectId: string | null): void {
         ]);
       }
     } else if (projectTabs.length === 0 && editorNodeExists) {
-      // Remove editor node when no tabs are open
-      const currentNodes = useAppStore.getState().nodes;
-      useAppStore.getState().setNodes(currentNodes.filter((n) => n.id !== editorNodeId));
+      suppressRef.current = true;
+      useAppStore.getState().setNodes(nodes.filter((n) => n.id !== editorNodeId));
     }
-  }, [projectId, tabs, nodes]);
+  }, [projectId, tabs]);
 }

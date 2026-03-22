@@ -70,7 +70,7 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
       type: 'projectIsolate',
       position,
       data: { label: name, projectId },
-      style: { width: 260, height: 160 },
+      style: { minWidth: 260, minHeight: 160 },
     };
 
     const cardNode: Node = {
@@ -80,6 +80,7 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
       parentId: isolateId,
       extent: 'parent' as const,
       expandParent: true,
+      draggable: false,
       data: { label: name, projectId },
     };
 
