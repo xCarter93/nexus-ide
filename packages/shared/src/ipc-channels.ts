@@ -43,6 +43,7 @@ export interface IpcInvokeChannels {
     return: void;
   };
   'pty:kill': { args: [sessionId: string]; return: void };
+  'pty:pop-out': { args: [sessionId: string, title: string]; return: void };
 }
 
 // Event channels (main pushes to renderer, unidirectional)

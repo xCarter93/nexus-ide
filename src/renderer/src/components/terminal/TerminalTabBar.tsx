@@ -1,5 +1,5 @@
 import { type FC, useCallback } from 'react';
-import { Terminal, X, Plus } from 'lucide-react';
+import { ExternalLink, Terminal, X, Plus } from 'lucide-react';
 import type { TerminalSession } from '@renderer/stores/terminal.slice';
 
 interface TerminalTabBarProps {
@@ -39,8 +39,19 @@ export const TerminalTabBar: FC<TerminalTabBarProps> = ({
                 className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground ml-1 cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
+                  window.nexus.invoke('pty:pop-out', session.id, session.title);
+                }}
+                title="Pop out terminal"
+              >
+                <ExternalLink className="h-3 w-3" />
+              </span>
+              <span
+                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground ml-0.5 cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
                   onCloseSession(session.id);
                 }}
+                title="Close terminal"
               >
                 <X className="h-3 w-3" />
               </span>
