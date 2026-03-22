@@ -1,0 +1,128 @@
+import { type FC, useState, useRef, type DragEvent, type WheelEvent, useCallback } from 'react';
+import { useAppStore } from '@renderer/stores';
+import { Tab } from './Tab';
+
+interface TabBarProps {
+  groupId: string;
+  tabIds: string[];
+  activeTabId: string | null;
+}
+
+export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
+  const tabs = useAppStore((s) => s.tabs);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleActivate = useCallback(
+    (tabId: string) => {
+      useAppStore.getState().setActiveTab(tabId);
+      useAppStore.getState().setActiveSplitGroup(groupId);
+    },
+    [groupId]
+  );
+
+  const handleClose = useCallback((tabId: string) => {
+    useAppStore.getState().closeTab(tabId);
+  }, []);
+
+  const handlePromote = useCallback((tabId: string) => {
+    useAppStore.getState().promotePreview(tabId);
+  }, []);
+
+  const handleHorizontalScroll = (e: WheelEvent): void => {
+    e.currentTarget.scrollLeft += e.deltaY;
+  };
+
+  const getDropIndex = (e: DragEvent): number => {
+    const container = containerRef.current;
+    if (!container) return tabIds.length;
+
+    const children = Array.from(container.children).filter(
+      (el) => el.getAttribute('role') === 'tab'
+    );
+
+    for (let i = 0; i < children.length; i++) {
+      const rect = children[i].getBoundingClientRect();
+      const midX = rect.left + rect.width / 2;
+      if (e.clientX < midX) return i;
+    }
+
+    return children.length;
+  };
+
+  const handleDragOver = (e: DragEvent): void => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const idx = getDropIndex(e);
+    setDragOverIndex(idx);
+  };
+
+  const handleDrop = (e: DragEvent): void => {
+    e.preventDefault();
+    setDragOverIndex(null);
+
+    const raw = e.dataTransfer.getData('application/nexus-tab');
+    if (!raw) return;
+
+    try {
+      const { tabId, sourceGroupId, sourceIndex } = JSON.parse(raw) as {
+        tabId: string;
+        sourceGroupId: string;
+        sourceIndex: number;
+      };
+
+      const targetIndex = getDropIndex(e);
+
+      if (sourceGroupId === groupId) {
+        // Same group: reorder
+        useAppStore.getState().reorderTab(groupId, sourceIndex, targetIndex);
+      } else {
+        // Cross-group: move tab
+        useAppStore.getState().moveTab(tabId, groupId, targetIndex);
+      }
+    } catch {
+      // Invalid drag data -- ignore
+    }
+  };
+
+  const handleDragLeave = (): void => {
+    setDragOverIndex(null);
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="flex items-center h-[36px] bg-card border-b border-border overflow-x-auto [&::-webkit-scrollbar]:hidden"
+      onWheel={handleHorizontalScroll}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      onDragLeave={handleDragLeave}
+      role="tablist"
+    >
+      {tabIds.map((id, index) => {
+        const tab = tabs[id];
+        if (!tab) return null;
+
+        return (
+          <div key={id} className="flex items-center">
+            {dragOverIndex === index && (
+              <div className="w-0.5 h-6 bg-primary shrink-0" />
+            )}
+            <Tab
+              tab={tab}
+              isActive={id === activeTabId}
+              groupId={groupId}
+              index={index}
+              onActivate={() => handleActivate(id)}
+              onClose={() => handleClose(id)}
+              onDoubleClick={() => handlePromote(id)}
+            />
+          </div>
+        );
+      })}
+      {dragOverIndex === tabIds.length && (
+        <div className="w-0.5 h-6 bg-primary shrink-0" />
+      )}
+    </div>
+  );
+};
