@@ -37,4 +37,5 @@ export interface IpcInvokeChannels {
 export interface IpcEventChannels {
   'app:ready': { timestamp: number };
   'fs:changed': { projectId: string; events: WatchEvent[] };
+  'shortcut:split-right': Record<string, never>;
 }

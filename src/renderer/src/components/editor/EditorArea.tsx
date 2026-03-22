@@ -39,16 +39,12 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
     useAppStore.getState().cancelCloseTab();
   }, []);
 
-  // Keyboard shortcut: Cmd+\ to split right
+  // Keyboard shortcut: Cmd+\ to split right (via main process before-input-event)
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      if (e.metaKey && e.key === '\\') {
-        e.preventDefault();
-        useAppStore.getState().splitRight();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const unsubscribe = window.nexus.on('shortcut:split-right', () => {
+      useAppStore.getState().splitRight();
+    });
+    return unsubscribe;
   }, []);
 
   const unsavedDialog = (

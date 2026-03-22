@@ -24,6 +24,14 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
+  // Intercept Cmd+\ before Chromium consumes it (macOS swallows this keydown)
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.meta && input.key === '\\' && input.type === 'keyDown') {
+      mainWindow.webContents.send('shortcut:split-right', {});
+      event.preventDefault();
+    }
+  });
+
   // electron-vite: HMR in dev, file load in production
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
