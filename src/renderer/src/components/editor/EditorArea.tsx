@@ -47,6 +47,24 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
     return unsubscribe;
   }, []);
 
+  // Keyboard shortcut: Cmd+S to save active file (via main process before-input-event)
+  useEffect(() => {
+    const unsubscribe = window.nexus.on('shortcut:save-file', async () => {
+      const state = useAppStore.getState();
+      const group = state.splitGroups.find((g) => g.id === state.activeSplitGroupId);
+      const tab = group?.activeTabId ? state.tabs[group.activeTabId] : null;
+      if (!tab) return;
+
+      const uri = monaco.Uri.file(tab.filePath);
+      const model = monaco.editor.getModel(uri);
+      if (!model) return;
+
+      await window.nexus.invoke('fs:write-file', tab.filePath, model.getValue());
+      useAppStore.getState().markDirty(tab.id, false);
+    });
+    return unsubscribe;
+  }, []);
+
   const unsavedDialog = (
     <UnsavedDialog
       tab={pendingTab}

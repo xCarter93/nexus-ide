@@ -38,4 +38,5 @@ export interface IpcEventChannels {
   'app:ready': { timestamp: number };
   'fs:changed': { projectId: string; events: WatchEvent[] };
   'shortcut:split-right': Record<string, never>;
+  'shortcut:save-file': Record<string, never>;
 }

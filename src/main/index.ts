@@ -24,11 +24,16 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
-  // Intercept Cmd+\ before Chromium consumes it (macOS swallows this keydown)
+  // Intercept Cmd+key shortcuts before Chromium consumes them
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.meta && input.key === '\\' && input.type === 'keyDown') {
-      mainWindow.webContents.send('shortcut:split-right', {});
-      event.preventDefault();
+    if (input.meta && input.type === 'keyDown') {
+      if (input.key === '\\') {
+        mainWindow.webContents.send('shortcut:split-right', {});
+        event.preventDefault();
+      } else if (input.key === 's') {
+        mainWindow.webContents.send('shortcut:save-file', {});
+        event.preventDefault();
+      }
     }
   });
 
