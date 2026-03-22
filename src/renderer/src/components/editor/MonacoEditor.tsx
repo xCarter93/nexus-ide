@@ -1,6 +1,7 @@
 import { useRef, useEffect, memo } from 'react';
 import * as monaco from 'monaco-editor';
 import { useAppStore } from '@renderer/stores';
+import { toMonacoLanguageId } from '@renderer/lib/monaco-language';
 
 // Configure TypeScript worker for linter parity with VS Code
 // Runs once at module load, before any editor instances
@@ -90,7 +91,7 @@ export const MonacoEditor = memo<MonacoEditorProps>(function MonacoEditor({
           model.setValue(content);
         }
       } else {
-        model = monaco.editor.createModel(content, language, uri);
+        model = monaco.editor.createModel(content, toMonacoLanguageId(language), uri);
       }
 
       // If editor already exists, just switch the model
