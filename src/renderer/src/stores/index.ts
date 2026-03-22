@@ -61,6 +61,8 @@ export const useActiveTabId = (projectId: string) =>
 export const useSplitGroups = (projectId: string) => useAppStore((s) => s.getProjectSplitGroups(projectId));
 export const useActiveSplitGroupId = (projectId: string) => useAppStore((s) => s.getProjectActiveSplitGroupId(projectId));
 export const useSessions = () => useAppStore((s) => s.sessions);
+export const useTerminalPanelVisible = () => useAppStore((s) => s.terminalPanelVisible);
+export const useActiveTerminalSessionId = () => useAppStore((s) => s.activeSessionId);
 export const useAgentSessions = () => useAppStore((s) => s.agentSessions);
 export const useSettings = () => useAppStore((s) => s.settings);
 export const useOnNodesChange = () => useAppStore((s) => s.onNodesChange);
