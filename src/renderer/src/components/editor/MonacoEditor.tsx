@@ -54,6 +54,12 @@ export const MonacoEditor = memo<MonacoEditorProps>(function MonacoEditor({
 
       editorRef.current = editor;
 
+      // Cmd+\ split right (Monaco captures keys before window listeners)
+      editor.addCommand(
+        monaco.KeyMod.CtrlCmd | monaco.KeyCode.Backslash,
+        () => { useAppStore.getState().splitRight(); }
+      );
+
       // Track dirty state on content changes
       editor.onDidChangeModelContent(() => {
         useAppStore.getState().markDirty(tabId, true);

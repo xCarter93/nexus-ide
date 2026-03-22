@@ -170,12 +170,6 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
               }
             }
           }}
-          onActivate={(node) => {
-            // Double-click/Enter: open as persistent tab (file nodes only)
-            if (onFileOpen && node.isLeaf) {
-              onFileOpen(node.data.id, true);
-            }
-          }}
           onCreate={({ parentId, type }) => {
             const parentPath = parentId ?? rootPath;
             const name = type === 'internal' ? 'new-folder' : 'new-file';
@@ -193,7 +187,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             dragIds.forEach((srcPath) => handleMove(srcPath, destDir));
           }}
         >
-          {FileTreeNode}
+          {(props) => <FileTreeNode {...props} onFileOpen={onFileOpen} />}
         </Tree>
       </div>
     </FileContextMenu>

@@ -3,7 +3,11 @@ import { ChevronRight, ChevronDown } from 'lucide-react';
 import { FileIcon } from './FileIcon';
 import type { FileEntry } from '@nexus-ide/shared';
 
-export function FileTreeNode({ node, style, dragHandle }: NodeRendererProps<FileEntry>) {
+interface FileTreeNodeProps extends NodeRendererProps<FileEntry> {
+  onFileOpen?: (filePath: string, isDoubleClick: boolean) => void;
+}
+
+export function FileTreeNode({ node, style, dragHandle, onFileOpen }: FileTreeNodeProps) {
   return (
     <div
       ref={dragHandle}
@@ -18,9 +22,12 @@ export function FileTreeNode({ node, style, dragHandle }: NodeRendererProps<File
         }
       }}
       onDoubleClick={(e) => {
+        e.stopPropagation();
         if (node.isInternal) {
           // Double-click on folders toggles open/close, not rename
-          e.stopPropagation();
+        } else {
+          // Double-click on file: open as persistent tab
+          onFileOpen?.(node.data.id, true);
         }
       }}
       onKeyDown={(e) => {
