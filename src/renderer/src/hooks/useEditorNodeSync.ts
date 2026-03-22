@@ -54,6 +54,8 @@ export function useEditorNodeSync(projectId: string | null): void {
             source: cardId,
             target: editorNodeId,
             type: 'bezier',
+            sourceHandle: 'right-source',
+            targetHandle: 'left-target',
           },
         ]);
       }

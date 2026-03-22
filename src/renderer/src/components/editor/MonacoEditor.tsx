@@ -43,6 +43,7 @@ monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
     2503, // Cannot find namespace '{0}'
     2875, // This JSX tag requires the module path 'react/jsx-runtime' to exist
     7016, // Could not find a declaration file for module '{0}'
+    7026, // JSX element implicitly has type 'any' (JSX.IntrinsicElements not loaded)
   ],
 });
 
@@ -54,6 +55,7 @@ monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
     2304,
     2875, // This JSX tag requires the module path 'react/jsx-runtime' to exist
     7016,
+    7026, // JSX element implicitly has type 'any' (JSX.IntrinsicElements not loaded)
   ],
 });
 
