@@ -3,6 +3,8 @@ import { MiniMap, type Node } from '@xyflow/react';
 
 const nodeColorMap: Record<string, string> = {
   project: 'oklch(0.65 0.17 155)',
+  projectCard: 'oklch(0.65 0.17 155)',
+  projectIsolate: 'oklch(0.65 0.17 155 / 30%)',
   editor: 'oklch(0.65 0.17 240)',
   terminal: 'oklch(0.65 0.17 55)',
   agent: 'oklch(0.65 0.17 300)',

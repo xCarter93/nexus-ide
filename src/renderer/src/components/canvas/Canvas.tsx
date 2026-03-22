@@ -79,10 +79,11 @@ const CanvasInner: FC = () => {
         defaultViewport={viewport}
         minZoom={0.1}
         maxZoom={4}
-        defaultEdgeOptions={{ type: 'smoothstep', animated: false }}
+        defaultEdgeOptions={{ type: 'bezier', animated: false }}
         proOptions={{ hideAttribution: true }}
         panOnDrag={true}
         zoomOnScroll={true}
+        panActivationKeyCode={null}
         selectionOnDrag={true}
         deleteKeyCode="Backspace"
         connectionLineStyle={{ stroke: 'oklch(0.45 0.085 224.283)', strokeWidth: 2 }}

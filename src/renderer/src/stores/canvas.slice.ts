@@ -47,7 +47,7 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
     set((state) => ({ edges: applyEdgeChanges(changes, state.edges) })),
 
   onConnect: (connection) =>
-    set((state) => ({ edges: addEdge({ ...connection, type: 'smoothstep' }, state.edges) })),
+    set((state) => ({ edges: addEdge({ ...connection, type: 'bezier' }, state.edges) })),
 
   addNode: (type, position) => {
     const id = nanoid();
