@@ -50,6 +50,8 @@ export interface EditorSlice {
   cancelCloseTab: () => void;
 }
 
+export const EMPTY_SPLIT_GROUPS: SplitGroup[] = [];
+
 export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (set, get) => ({
   tabs: {},
   projectSplitGroups: {},
@@ -57,7 +59,7 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
   pendingCloseTabId: null,
 
   getProjectSplitGroups: (projectId) => {
-    return get().projectSplitGroups[projectId] ?? [];
+    return get().projectSplitGroups[projectId] ?? EMPTY_SPLIT_GROUPS;
   },
 
   getProjectActiveSplitGroupId: (projectId) => {

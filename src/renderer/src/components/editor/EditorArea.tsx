@@ -1,6 +1,7 @@
 import React, { type FC, useEffect, useCallback } from 'react';
 import * as monaco from 'monaco-editor';
 import { useAppStore } from '@renderer/stores';
+import { EMPTY_SPLIT_GROUPS } from '@renderer/stores/editor.slice';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -14,8 +15,8 @@ interface EditorAreaProps {
 }
 
 export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
-  const splitGroups = useAppStore((s) => s.getProjectSplitGroups(projectId));
-  const activeSplitGroupId = useAppStore((s) => s.getProjectActiveSplitGroupId(projectId));
+  const splitGroups = useAppStore((s) => s.projectSplitGroups[projectId] ?? EMPTY_SPLIT_GROUPS);
+  const activeSplitGroupId = useAppStore((s) => s.projectActiveSplitGroupId[projectId] ?? null);
   const pendingTab = useAppStore((s) =>
     s.pendingCloseTabId ? s.tabs[s.pendingCloseTabId] ?? null : null
   );

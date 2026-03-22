@@ -15,8 +15,9 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
   );
 
   const activeFilename = useAppStore((s) => {
-    const groups = s.getProjectSplitGroups(projectId);
-    const activeGroupId = s.getProjectActiveSplitGroupId(projectId);
+    const groups = s.projectSplitGroups[projectId];
+    if (!groups) return null;
+    const activeGroupId = s.projectActiveSplitGroupId[projectId] ?? null;
     const group = groups.find((g) => g.id === activeGroupId);
     const tab = group?.activeTabId ? s.tabs[group.activeTabId] : null;
     return tab ? tab.filePath.split('/').pop() ?? null : null;
