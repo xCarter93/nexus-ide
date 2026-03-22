@@ -1,40 +1,51 @@
-import { type NodeProps } from '@xyflow/react';
+import { type NodeProps, Handle, Position } from '@xyflow/react';
 import { FileCode } from 'lucide-react';
 import { memo } from 'react';
-import { BaseNode } from './BaseNode';
 import { useAppStore } from '@renderer/stores';
 
 function EditorNodeComponent({ data, selected }: NodeProps) {
   const projectId = String(data.projectId ?? '');
 
-  const tabs = useAppStore((s) =>
-    Object.values(s.tabs).filter((t) => t.projectId === projectId)
+  const tabCount = useAppStore(
+    (s) => Object.values(s.tabs).filter((t) => t.projectId === projectId).length
   );
 
-  const activeGroup = useAppStore((s) =>
-    s.splitGroups.find((g) => g.id === s.activeSplitGroupId)
-  );
-
-  const activeTab = useAppStore((s) =>
-    activeGroup?.activeTabId ? s.tabs[activeGroup.activeTabId] : null
-  );
-
-  const activeFilename = activeTab
-    ? activeTab.filePath.split('/').pop() ?? null
-    : null;
+  const activeFilename = useAppStore((s) => {
+    const group = s.splitGroups.find((g) => g.id === s.activeSplitGroupId);
+    const tab = group?.activeTabId ? s.tabs[group.activeTabId] : null;
+    return tab ? tab.filePath.split('/').pop() ?? null : null;
+  });
 
   return (
-    <BaseNode
-      icon={<FileCode className="h-4 w-4" />}
-      title={activeFilename ?? 'Editor'}
-      headerColor="oklch(0.65 0.17 240)"
-      selected={!!selected}
+    <div
+      className={`w-[200px] h-[80px] rounded-[var(--radius)] border border-border overflow-hidden flex flex-col ${
+        selected ? 'ring-2 ring-primary shadow-[0_0_0_4px_oklch(0.45_0.085_224.283_/_25%)]' : ''
+      }`}
     >
-      <p className="text-[11px] text-muted-foreground">
-        {tabs.length} file{tabs.length !== 1 ? 's' : ''} open
-        {activeFilename ? ` \u2014 ${activeFilename}` : ''}
-      </p>
-    </BaseNode>
+      {/* Header - 36px blue */}
+      <div
+        className="h-9 flex items-center gap-2 px-3 shrink-0"
+        style={{ background: 'oklch(0.65 0.17 240)' }}
+      >
+        <FileCode className="h-3.5 w-3.5 shrink-0 text-white" />
+        <span className="text-ide-heading text-white truncate flex-1">
+          {activeFilename ?? 'Editor'}
+        </span>
+      </div>
+
+      {/* Body - 44px */}
+      <div className="bg-card px-3 py-2 flex-1 flex items-center gap-2">
+        <span className="text-ide-label text-muted-foreground">
+          {tabCount} file{tabCount !== 1 ? 's' : ''} open
+        </span>
+      </div>
+
+      {/* 4 handles matching ProjectCard */}
+      <Handle type="target" position={Position.Top} className="!bg-muted-foreground !border-none !w-2 !h-2" />
+      <Handle type="source" position={Position.Bottom} className="!bg-muted-foreground !border-none !w-2 !h-2" />
+      <Handle type="target" position={Position.Left} id="left-target" className="!bg-muted-foreground !border-none !w-2 !h-2" />
+      <Handle type="source" position={Position.Right} id="right-source" className="!bg-muted-foreground !border-none !w-2 !h-2" />
+    </div>
   );
 }
 
