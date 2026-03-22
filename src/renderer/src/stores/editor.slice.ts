@@ -40,12 +40,18 @@ export interface EditorSlice {
   closeOtherTabs: (tabId: string) => void;
   closeSavedTabs: (groupId: string) => void;
   getProjectTabs: (projectId: string) => EditorTab[];
+
+  pendingCloseTabId: string | null;
+  requestCloseTab: (tabId: string) => void;
+  confirmCloseTab: () => void;
+  cancelCloseTab: () => void;
 }
 
 export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (set, get) => ({
   tabs: {},
   splitGroups: [],
   activeSplitGroupId: null,
+  pendingCloseTabId: null,
 
   openTab: (opts) => {
     const { filePath, language, projectId, isPreview = true } = opts;
@@ -396,5 +402,28 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
   getProjectTabs: (projectId) => {
     const state = get();
     return Object.values(state.tabs).filter((t) => t.projectId === projectId);
+  },
+
+  requestCloseTab: (tabId) => {
+    const state = get();
+    const tab = state.tabs[tabId];
+    if (!tab) return;
+
+    if (tab.isDirty) {
+      set({ pendingCloseTabId: tabId });
+    } else {
+      get().closeTab(tabId);
+    }
+  },
+
+  confirmCloseTab: () => {
+    const { pendingCloseTabId } = get();
+    if (!pendingCloseTabId) return;
+    get().closeTab(pendingCloseTabId);
+    set({ pendingCloseTabId: null });
+  },
+
+  cancelCloseTab: () => {
+    set({ pendingCloseTabId: null });
   },
 });
