@@ -1,4 +1,4 @@
-import { type FC, useEffect, useCallback } from 'react';
+import React, { type FC, useEffect, useCallback } from 'react';
 import * as monaco from 'monaco-editor';
 import { useAppStore } from '@renderer/stores';
 import {
@@ -99,7 +99,7 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
     <>
       <ResizablePanelGroup orientation="horizontal" className="h-full">
         {splitGroups.map((group, index) => (
-          <div key={group.id} className="contents">
+          <React.Fragment key={group.id}>
             {index > 0 && <ResizableHandle withHandle />}
             <ResizablePanel minSize="10">
               <SplitGroup
@@ -107,7 +107,7 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
                 isActive={group.id === activeSplitGroupId}
               />
             </ResizablePanel>
-          </div>
+          </React.Fragment>
         ))}
       </ResizablePanelGroup>
       {unsavedDialog}
