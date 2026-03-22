@@ -126,9 +126,10 @@ const CanvasInner: FC = () => {
   const onConnect = useCallback(
     (connection: Connection) => {
       onConnectStore(connection);
+      recalculateIsolateBounds();
       scheduleSave();
     },
-    [onConnectStore, scheduleSave],
+    [onConnectStore, recalculateIsolateBounds, scheduleSave],
   );
 
   const onMoveEnd = useCallback(

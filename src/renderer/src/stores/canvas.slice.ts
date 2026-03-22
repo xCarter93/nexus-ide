@@ -10,6 +10,7 @@ import {
   applyEdgeChanges,
   addEdge,
 } from '@xyflow/react';
+import { getNextLinearPosition } from '@renderer/lib/isolate-bounds';
 import type { AppStore } from './index';
 
 export interface CanvasSlice {
@@ -47,7 +48,59 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
     set((state) => ({ edges: applyEdgeChanges(changes, state.edges) })),
 
   onConnect: (connection) =>
-    set((state) => ({ edges: addEdge({ ...connection, type: 'bezier' }, state.edges) })),
+    set((state) => {
+      const newEdges = addEdge({ ...connection, type: 'bezier' }, state.edges);
+      let newNodes = [...state.nodes];
+
+      // Edge-based isolate adoption:
+      // If one end of the connection is inside a projectIsolate and the other is not,
+      // adopt the outside node into the isolate.
+      const sourceNode = newNodes.find((n) => n.id === connection.source);
+      const targetNode = newNodes.find((n) => n.id === connection.target);
+      if (!sourceNode || !targetNode) return { edges: newEdges };
+
+      const sourceIsolate = sourceNode.parentId
+        ? newNodes.find((n) => n.id === sourceNode.parentId && n.type === 'projectIsolate')
+        : null;
+      const targetIsolate = targetNode.parentId
+        ? newNodes.find((n) => n.id === targetNode.parentId && n.type === 'projectIsolate')
+        : null;
+
+      // Only adopt if exactly one side is in an isolate and the other is free-floating
+      if (sourceIsolate && !targetIsolate && !targetNode.parentId) {
+        // Adopt target into source's isolate
+        const siblings = newNodes.filter((n) => n.parentId === sourceIsolate.id);
+        const nextPos = getNextLinearPosition(siblings);
+        newNodes = newNodes.map((n) =>
+          n.id === targetNode.id
+            ? {
+                ...n,
+                parentId: sourceIsolate.id,
+                position: nextPos,
+                extent: 'parent' as const,
+                expandParent: true,
+              }
+            : n
+        );
+      } else if (targetIsolate && !sourceIsolate && !sourceNode.parentId) {
+        // Adopt source into target's isolate
+        const siblings = newNodes.filter((n) => n.parentId === targetIsolate.id);
+        const nextPos = getNextLinearPosition(siblings);
+        newNodes = newNodes.map((n) =>
+          n.id === sourceNode.id
+            ? {
+                ...n,
+                parentId: targetIsolate.id,
+                position: nextPos,
+                extent: 'parent' as const,
+                expandParent: true,
+              }
+            : n
+        );
+      }
+
+      return { nodes: newNodes, edges: newEdges };
+    }),
 
   addNode: (type, position) => {
     const id = nanoid();
