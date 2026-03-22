@@ -8,12 +8,16 @@ import { Canvas } from './canvas/Canvas';
 import { IDELayout } from './ide/IDELayout';
 import { Toaster } from '@renderer/components/ui/sonner';
 import { FileFinder } from './editor/FileFinder';
+import { useEditorNodeSync } from '@renderer/hooks/useEditorNodeSync';
 import { useAppStore } from '@renderer/stores';
 
 export const AppShell: FC = () => {
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const setActiveProject = useAppStore((s) => s.setActiveProject);
   const isIDEMode = activeProjectId !== null;
+
+  // Sync EditorNode on canvas with tab lifecycle
+  useEditorNodeSync(activeProjectId);
 
   // Escape returns to canvas from IDE mode (no modifiers, no modal open)
   useEffect(() => {

@@ -1,6 +1,12 @@
 import { type FC, useState, useRef, type DragEvent, type WheelEvent, useCallback } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { Tab } from './Tab';
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+} from '@renderer/components/ui/context-menu';
 
 interface TabBarProps {
   groupId: string;
@@ -108,15 +114,33 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
             {dragOverIndex === index && (
               <div className="w-0.5 h-6 bg-primary shrink-0" />
             )}
-            <Tab
-              tab={tab}
-              isActive={id === activeTabId}
-              groupId={groupId}
-              index={index}
-              onActivate={() => handleActivate(id)}
-              onClose={() => handleClose(id)}
-              onDoubleClick={() => handlePromote(id)}
-            />
+            <ContextMenu>
+              <ContextMenuTrigger asChild>
+                <Tab
+                  tab={tab}
+                  isActive={id === activeTabId}
+                  groupId={groupId}
+                  index={index}
+                  onActivate={() => handleActivate(id)}
+                  onClose={() => handleClose(id)}
+                  onDoubleClick={() => handlePromote(id)}
+                />
+              </ContextMenuTrigger>
+              <ContextMenuContent>
+                <ContextMenuItem onSelect={() => useAppStore.getState().closeTab(id)}>
+                  Close
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => useAppStore.getState().closeOtherTabs(id)}>
+                  Close Others
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => useAppStore.getState().closeSavedTabs(groupId)}>
+                  Close Saved
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => useAppStore.getState().closeAllTabs()}>
+                  Close All
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
           </div>
         );
       })}
