@@ -43,7 +43,30 @@ export function useCanvasPersistence(debounceMs = DEFAULT_DEBOUNCE_MS) {
       const raw = await window.nexus.invoke('store:get', STORAGE_KEY);
       if (raw == null) return;
       const flow = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (flow.nodes) setNodes(flow.nodes);
+      if (flow.nodes) {
+        // Reconcile canvas node projectIds with deduplicated openProjects.
+        // After hydration dedup, the surviving project entry may have a different
+        // id than what the canvas node stored. Match by label (folder name) and
+        // update data.projectId to the surviving id.
+        const projects = useAppStore.getState().openProjects;
+        const nameToId = new Map(projects.map((p) => [p.name, p.id]));
+        const reconciled = flow.nodes.map((node: Record<string, unknown>) => {
+          if (
+            (node.type === 'projectCard' || node.type === 'projectIsolate') &&
+            node.data &&
+            typeof (node.data as Record<string, unknown>).projectId === 'string'
+          ) {
+            const data = node.data as Record<string, unknown>;
+            const label = data.label as string;
+            const survivingId = nameToId.get(label);
+            if (survivingId && survivingId !== data.projectId) {
+              return { ...node, data: { ...data, projectId: survivingId } };
+            }
+          }
+          return node;
+        });
+        setNodes(reconciled);
+      }
       if (flow.edges) setEdges(flow.edges);
       if (flow.viewport) setViewport(flow.viewport);
     } catch (err) {

@@ -44,6 +44,10 @@ export const createProjectSlice: StateCreator<AppStore, [], [], ProjectSlice> = 
   recentProjects: [],
 
   openProject: (rootPath: string) => {
+    // Deduplicate — if this folder is already open, return existing ID
+    const existing = get().openProjects.find((p) => p.rootPath === rootPath);
+    if (existing) return existing.id;
+
     const id = nanoid();
     const name = rootPath.split('/').pop() || rootPath;
     const project: ProjectInfo = { id, rootPath, name, openedAt: Date.now() };

@@ -27,7 +27,20 @@ export const useAppStore = create<AppStore>()(
       // will use dedicated persistence strategies in later phases
       partialize: (state) => ({
         settings: state.settings,
+        openProjects: state.openProjects,
+        recentProjects: state.recentProjects,
       }),
+      merge: (persisted, current) => {
+        const p = persisted as Partial<AppStore>;
+        // Deduplicate openProjects by rootPath on hydration
+        const seen = new Set<string>();
+        const dedupedProjects = (p.openProjects ?? []).filter((proj) => {
+          if (seen.has(proj.rootPath)) return false;
+          seen.add(proj.rootPath);
+          return true;
+        });
+        return { ...current, ...p, openProjects: dedupedProjects };
+      },
     }
   )
 );

@@ -1,6 +1,6 @@
 import { type FC, useEffect } from 'react';
 import { TitleBar } from './TitleBar';
-import { ActivityBar } from './ActivityBar';
+import { ProjectRail } from './ProjectRail';
 import { StatusBar } from './StatusBar';
 import { CommandPalette } from './CommandPalette';
 import { QuickSwitch } from './QuickSwitch';
@@ -14,10 +14,10 @@ export const AppShell: FC = () => {
   const setActiveProject = useAppStore((s) => s.setActiveProject);
   const isIDEMode = activeProjectId !== null;
 
-  // Cmd+Escape returns to canvas from IDE mode
+  // Escape returns to canvas from IDE mode (no modifiers, no modal open)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && e.metaKey) {
+      if (e.key === 'Escape' && !e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         setActiveProject(null);
       }
@@ -30,7 +30,7 @@ export const AppShell: FC = () => {
     <div className="flex flex-col h-screen w-screen overflow-hidden">
       <TitleBar />
       <div className="flex flex-1 overflow-hidden">
-        <ActivityBar />
+        <ProjectRail />
         {/* Canvas always mounted, hidden when in IDE mode to preserve React Flow state */}
         <div className="flex-1" style={{ display: isIDEMode ? 'none' : 'flex' }}>
           <Canvas />

@@ -16,15 +16,15 @@ export const IDELayout: FC<IDELayoutProps> = ({ projectId }) => {
     <div className="flex-1 flex flex-col overflow-hidden">
       <ResizablePanelGroup orientation="horizontal" className="flex-1">
         <ResizablePanel
-          defaultSize={20}
-          minSize={15}
-          maxSize={35}
+          defaultSize="25"
+          minSize="15"
+          maxSize="50"
           className="bg-sidebar"
         >
           <IDESidebar projectId={projectId} />
         </ResizablePanel>
-        <ResizableHandle />
-        <ResizablePanel defaultSize={80}>
+        <ResizableHandle withHandle />
+        <ResizablePanel defaultSize="75">
           {/* Editor placeholder until Phase 4 */}
           <div className="flex items-center justify-center h-full text-muted-foreground text-ide-body">
             Open a file from the sidebar to begin editing.
