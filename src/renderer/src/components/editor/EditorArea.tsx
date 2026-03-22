@@ -13,9 +13,9 @@ interface EditorAreaProps {
   projectId: string;
 }
 
-export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
-  const splitGroups = useAppStore((s) => s.splitGroups);
-  const activeSplitGroupId = useAppStore((s) => s.activeSplitGroupId);
+export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
+  const splitGroups = useAppStore((s) => s.getProjectSplitGroups(projectId));
+  const activeSplitGroupId = useAppStore((s) => s.getProjectActiveSplitGroupId(projectId));
   const pendingTab = useAppStore((s) =>
     s.pendingCloseTabId ? s.tabs[s.pendingCloseTabId] ?? null : null
   );
@@ -42,16 +42,18 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
   // Keyboard shortcut: Cmd+\ to split right (via main process before-input-event)
   useEffect(() => {
     const unsubscribe = window.nexus.on('shortcut:split-right', () => {
-      useAppStore.getState().splitRight();
+      useAppStore.getState().splitRight(projectId);
     });
     return unsubscribe;
-  }, []);
+  }, [projectId]);
 
   // Keyboard shortcut: Cmd+S to save active file (via main process before-input-event)
   useEffect(() => {
     const unsubscribe = window.nexus.on('shortcut:save-file', async () => {
       const state = useAppStore.getState();
-      const group = state.splitGroups.find((g) => g.id === state.activeSplitGroupId);
+      const groups = state.getProjectSplitGroups(projectId);
+      const activeGroupId = state.getProjectActiveSplitGroupId(projectId);
+      const group = groups.find((g) => g.id === activeGroupId);
       const tab = group?.activeTabId ? state.tabs[group.activeTabId] : null;
       if (!tab) return;
 
@@ -63,7 +65,7 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
       useAppStore.getState().markDirty(tab.id, false);
     });
     return unsubscribe;
-  }, []);
+  }, [projectId]);
 
   const unsavedDialog = (
     <UnsavedDialog
@@ -101,6 +103,7 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
           <SplitGroup
             group={splitGroups[0]}
             isActive={true}
+            projectId={projectId}
           />
         </div>
         {unsavedDialog}
@@ -119,6 +122,7 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId: _projectId }) => {
               <SplitGroup
                 group={group}
                 isActive={group.id === activeSplitGroupId}
+                projectId={projectId}
               />
             </ResizablePanel>
           </React.Fragment>

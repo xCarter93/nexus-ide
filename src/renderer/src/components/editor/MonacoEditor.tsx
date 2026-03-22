@@ -123,7 +123,8 @@ export const MonacoEditor = memo<MonacoEditorProps>(function MonacoEditor({
         if (e.metaKey && e.code === 'Backslash') {
           e.preventDefault();
           e.stopPropagation();
-          useAppStore.getState().splitRight();
+          const tab = useAppStore.getState().tabs[tabId];
+          if (tab) useAppStore.getState().splitRight(tab.projectId);
         }
       });
 

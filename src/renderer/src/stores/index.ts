@@ -51,13 +51,15 @@ export const useEdges = () => useAppStore((s) => s.edges);
 export const useSelectedNodeIds = () => useAppStore((s) => s.selectedNodeIds);
 export const useViewport = () => useAppStore((s) => s.viewport);
 export const useOpenTabs = () => useAppStore((s) => s.tabs);
-export const useActiveTabId = () =>
+export const useActiveTabId = (projectId: string) =>
   useAppStore((s) => {
-    const group = s.splitGroups.find((g) => g.id === s.activeSplitGroupId);
+    const groups = s.getProjectSplitGroups(projectId);
+    const activeGroupId = s.getProjectActiveSplitGroupId(projectId);
+    const group = groups.find((g) => g.id === activeGroupId);
     return group?.activeTabId ?? null;
   });
-export const useSplitGroups = () => useAppStore((s) => s.splitGroups);
-export const useActiveSplitGroupId = () => useAppStore((s) => s.activeSplitGroupId);
+export const useSplitGroups = (projectId: string) => useAppStore((s) => s.getProjectSplitGroups(projectId));
+export const useActiveSplitGroupId = (projectId: string) => useAppStore((s) => s.getProjectActiveSplitGroupId(projectId));
 export const useSessions = () => useAppStore((s) => s.sessions);
 export const useAgentSessions = () => useAppStore((s) => s.agentSessions);
 export const useSettings = () => useAppStore((s) => s.settings);

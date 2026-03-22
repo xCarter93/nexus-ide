@@ -11,7 +11,9 @@ function EditorNodeComponent({ data, selected }: NodeProps) {
   );
 
   const activeFilename = useAppStore((s) => {
-    const group = s.splitGroups.find((g) => g.id === s.activeSplitGroupId);
+    const groups = s.getProjectSplitGroups(projectId);
+    const activeGroupId = s.getProjectActiveSplitGroupId(projectId);
+    const group = groups.find((g) => g.id === activeGroupId);
     const tab = group?.activeTabId ? s.tabs[group.activeTabId] : null;
     return tab ? tab.filePath.split('/').pop() ?? null : null;
   });

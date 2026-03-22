@@ -12,9 +12,10 @@ interface TabBarProps {
   groupId: string;
   tabIds: string[];
   activeTabId: string | null;
+  projectId: string;
 }
 
-export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
+export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId, projectId }) => {
   const tabs = useAppStore((s) => s.tabs);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -22,9 +23,9 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
   const handleActivate = useCallback(
     (tabId: string) => {
       useAppStore.getState().setActiveTab(tabId);
-      useAppStore.getState().setActiveSplitGroup(groupId);
+      useAppStore.getState().setActiveSplitGroup(projectId, groupId);
     },
-    [groupId]
+    [projectId, groupId]
   );
 
   const handleClose = useCallback((tabId: string) => {
@@ -79,7 +80,7 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
 
       if (sourceGroupId === groupId) {
         // Same group: reorder
-        useAppStore.getState().reorderTab(groupId, sourceIndex, targetIndex);
+        useAppStore.getState().reorderTab(projectId, groupId, sourceIndex, targetIndex);
       } else {
         // Cross-group: move tab
         useAppStore.getState().moveTab(tabId, groupId, targetIndex);

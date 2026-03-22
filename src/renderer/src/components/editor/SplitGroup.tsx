@@ -8,17 +8,18 @@ import { MonacoEditor } from './MonacoEditor';
 interface SplitGroupProps {
   group: SplitGroupType;
   isActive: boolean;
+  projectId: string;
 }
 
-export const SplitGroup: FC<SplitGroupProps> = ({ group, isActive }) => {
+export const SplitGroup: FC<SplitGroupProps> = ({ group, isActive, projectId }) => {
   const activeTab = useAppStore((s) =>
     group.activeTabId ? s.tabs[group.activeTabId] : null
   );
   const [edgeDrop, setEdgeDrop] = useState<'left' | 'right' | null>(null);
 
   const handleClick = useCallback(() => {
-    useAppStore.getState().setActiveSplitGroup(group.id);
-  }, [group.id]);
+    useAppStore.getState().setActiveSplitGroup(projectId, group.id);
+  }, [projectId, group.id]);
 
   const handleDragOver = useCallback(
     (e: DragEvent) => {
@@ -54,13 +55,15 @@ export const SplitGroup: FC<SplitGroupProps> = ({ group, isActive }) => {
         const state = useAppStore.getState();
 
         // Only create new split if under the 4-group limit
-        if (state.splitGroups.length >= 4) return;
+        const groups = state.getProjectSplitGroups(projectId);
+        if (groups.length >= 4) return;
 
         // Create a new split group then move the tab into it
-        state.splitRight();
+        state.splitRight(projectId);
         const newState = useAppStore.getState();
-        const newGroup = newState.splitGroups.find(
-          (g) => !state.splitGroups.some((og) => og.id === g.id)
+        const newGroups = newState.getProjectSplitGroups(projectId);
+        const newGroup = newGroups.find(
+          (g) => !groups.some((og) => og.id === g.id)
         );
         if (newGroup) {
           useAppStore.getState().moveTab(tabId, newGroup.id);
@@ -69,7 +72,7 @@ export const SplitGroup: FC<SplitGroupProps> = ({ group, isActive }) => {
         // Invalid drag data
       }
     },
-    [edgeDrop]
+    [edgeDrop, projectId]
   );
 
   const handleDragLeave = useCallback(() => {
@@ -91,6 +94,7 @@ export const SplitGroup: FC<SplitGroupProps> = ({ group, isActive }) => {
         groupId={group.id}
         tabIds={group.tabIds}
         activeTabId={group.activeTabId}
+        projectId={projectId}
       />
 
       <div className="flex-1 overflow-hidden">
