@@ -2,6 +2,58 @@ import { useRef, useEffect, memo } from 'react';
 import * as monaco from 'monaco-editor';
 import { useAppStore } from '@renderer/stores';
 
+// Configure TypeScript worker for linter parity with VS Code
+// Runs once at module load, before any editor instances
+monaco.languages.typescript.typescriptDefaults.setCompilerOptions({
+  target: monaco.languages.typescript.ScriptTarget.ESNext,
+  module: monaco.languages.typescript.ModuleKind.ESNext,
+  moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+  jsx: monaco.languages.typescript.JsxEmit.ReactJSX,
+  allowSyntheticDefaultImports: true,
+  esModuleInterop: true,
+  allowNonTsExtensions: true,
+  noEmit: true,
+  strict: true,
+  resolveJsonModule: true,
+  isolatedModules: true,
+});
+
+// Also configure JavaScript defaults for .js/.jsx files
+monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
+  target: monaco.languages.typescript.ScriptTarget.ESNext,
+  module: monaco.languages.typescript.ModuleKind.ESNext,
+  moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+  jsx: monaco.languages.typescript.JsxEmit.ReactJSX,
+  allowSyntheticDefaultImports: true,
+  esModuleInterop: true,
+  allowNonTsExtensions: true,
+  allowJs: true,
+  checkJs: false,
+});
+
+// Suppress import resolution errors -- Monaco cannot resolve project-level imports
+// without feeding all type definitions via addExtraLib (out of scope for this phase)
+monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
+  noSemanticValidation: false,
+  noSyntaxValidation: false,
+  diagnosticCodesToIgnore: [
+    2307, // Cannot find module '{0}' or its corresponding type declarations
+    2304, // Cannot find name '{0}' (ambient types not loaded)
+    2503, // Cannot find namespace '{0}'
+    7016, // Could not find a declaration file for module '{0}'
+  ],
+});
+
+monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
+  noSemanticValidation: false,
+  noSyntaxValidation: false,
+  diagnosticCodesToIgnore: [
+    2307,
+    2304,
+    7016,
+  ],
+});
+
 interface MonacoEditorProps {
   filePath: string;
   language: string;
