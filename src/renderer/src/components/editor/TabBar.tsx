@@ -1,4 +1,4 @@
-import { type FC, useState, useRef, type DragEvent, type WheelEvent, useCallback } from 'react';
+import React, { type FC, useState, useRef, type DragEvent, type WheelEvent, useCallback } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { Tab } from './Tab';
 import {
@@ -103,44 +103,49 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
       onDragLeave={handleDragLeave}
       role="tablist"
     >
-      {tabIds.map((id, index) => {
+      {tabIds.flatMap((id, index) => {
         const tab = tabs[id];
-        if (!tab) return null;
+        if (!tab) return [];
 
-        return (
-          <div key={id} className="flex items-center">
-            {dragOverIndex === index && (
-              <div className="w-0.5 h-6 bg-primary shrink-0" />
-            )}
-            <ContextMenu>
-              <ContextMenuTrigger asChild>
-                <Tab
-                  tab={tab}
-                  isActive={id === activeTabId}
-                  groupId={groupId}
-                  index={index}
-                  onActivate={() => handleActivate(id)}
-                  onClose={() => handleClose(id)}
-                  onDoubleClick={() => handlePromote(id)}
-                />
-              </ContextMenuTrigger>
-              <ContextMenuContent>
-                <ContextMenuItem onSelect={() => useAppStore.getState().requestCloseTab(id)}>
-                  Close
-                </ContextMenuItem>
-                <ContextMenuItem onSelect={() => useAppStore.getState().closeOtherTabs(id)}>
-                  Close Others
-                </ContextMenuItem>
-                <ContextMenuItem onSelect={() => useAppStore.getState().closeSavedTabs(groupId)}>
-                  Close Saved
-                </ContextMenuItem>
-                <ContextMenuItem onSelect={() => useAppStore.getState().closeAllTabs()}>
-                  Close All
-                </ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>
-          </div>
+        const elements: React.ReactNode[] = [];
+
+        if (dragOverIndex === index) {
+          elements.push(
+            <div key={`indicator-${id}`} className="w-0.5 h-6 bg-primary shrink-0" />
+          );
+        }
+
+        elements.push(
+          <ContextMenu key={id}>
+            <ContextMenuTrigger asChild>
+              <Tab
+                tab={tab}
+                isActive={id === activeTabId}
+                groupId={groupId}
+                index={index}
+                onActivate={() => handleActivate(id)}
+                onClose={() => handleClose(id)}
+                onDoubleClick={() => handlePromote(id)}
+              />
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              <ContextMenuItem onSelect={() => useAppStore.getState().requestCloseTab(id)}>
+                Close
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => useAppStore.getState().closeOtherTabs(id)}>
+                Close Others
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => useAppStore.getState().closeSavedTabs(groupId)}>
+                Close Saved
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => useAppStore.getState().closeAllTabs()}>
+                Close All
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
         );
+
+        return elements;
       })}
       {dragOverIndex === tabIds.length && (
         <div className="w-0.5 h-6 bg-primary shrink-0" />

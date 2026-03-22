@@ -49,6 +49,7 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     <div
       ref={ref}
       role="tab"
+      draggable={false}
       aria-selected={isActive}
       className={cn(
         'flex items-center gap-1 px-3 h-[36px] min-w-[80px] max-w-[200px] cursor-grab active:cursor-grabbing select-none shrink-0',
@@ -69,6 +70,9 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         }
       }}
       onDragStart={handleDragStart}
+      onDragEnd={(e) => {
+        e.currentTarget.draggable = false;
+      }}
     >
       <span
         className={cn(
