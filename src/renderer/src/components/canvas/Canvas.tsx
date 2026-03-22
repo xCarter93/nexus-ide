@@ -36,7 +36,7 @@ const CanvasInner: FC = () => {
 
   const recalculateIsolateBounds = useCallback(() => {
     const currentNodes = useAppStore.getState().nodes;
-    const isolates = currentNodes.filter((n) => n.type === 'projectIsolate');
+    const isolates = currentNodes.filter((n) => n.type === 'projectIsolate' || n.type === 'sharedIsolate');
     let needsUpdate = false;
     let updatedNodes = currentNodes;
 

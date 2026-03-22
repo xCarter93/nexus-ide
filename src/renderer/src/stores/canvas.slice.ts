@@ -35,6 +35,115 @@ export interface CanvasSlice {
   setEdges: (edges: Edge[]) => void;
 }
 
+/**
+ * Detect nodes connected to multiple project isolates.
+ * For each such node: remove it from its current parent, create a sharedIsolate
+ * container at the node's absolute position, and re-parent the node inside it.
+ */
+function detectAndCreateSharedIsolates(
+  nodes: Node[],
+  edges: Edge[]
+): { nodes: Node[]; edges: Edge[] } {
+  let updatedNodes = [...nodes];
+  const updatedEdges = [...edges];
+
+  // Find all non-isolate, non-card nodes (agent, editor, terminal, browser)
+  const candidateNodes = updatedNodes.filter(
+    (n) =>
+      n.type !== 'projectIsolate' &&
+      n.type !== 'sharedIsolate' &&
+      n.type !== 'projectCard'
+  );
+
+  for (const candidate of candidateNodes) {
+    // Find all edges connected to this node
+    const connectedEdges = updatedEdges.filter(
+      (e) => e.source === candidate.id || e.target === candidate.id
+    );
+
+    // For each connected node, find which projectIsolate it belongs to
+    const projectIsolateIds = new Set<string>();
+    const projectNames: string[] = [];
+
+    for (const edge of connectedEdges) {
+      const otherId = edge.source === candidate.id ? edge.target : edge.source;
+      const otherNode = updatedNodes.find((n) => n.id === otherId);
+      if (!otherNode) continue;
+
+      // Check if the other node is inside a projectIsolate
+      if (otherNode.parentId) {
+        const parent = updatedNodes.find((n) => n.id === otherNode.parentId);
+        if (parent?.type === 'projectIsolate') {
+          if (!projectIsolateIds.has(parent.id)) {
+            projectIsolateIds.add(parent.id);
+            projectNames.push(parent.data.label as string);
+          }
+        }
+      }
+      // Also check if the other node IS a projectIsolate
+      if (otherNode.type === 'projectIsolate') {
+        if (!projectIsolateIds.has(otherNode.id)) {
+          projectIsolateIds.add(otherNode.id);
+          projectNames.push(otherNode.data.label as string);
+        }
+      }
+    }
+
+    // If connected to 2+ distinct project isolates, wrap in sharedIsolate
+    if (projectIsolateIds.size >= 2) {
+      const sharedId = `shared-${candidate.id}`;
+
+      // Skip if already in a sharedIsolate
+      if (candidate.parentId) {
+        const currentParent = updatedNodes.find((n) => n.id === candidate.parentId);
+        if (currentParent?.type === 'sharedIsolate') continue;
+      }
+
+      // Compute absolute position of candidate
+      let absX = candidate.position.x;
+      let absY = candidate.position.y;
+      if (candidate.parentId) {
+        const parent = updatedNodes.find((n) => n.id === candidate.parentId);
+        if (parent) {
+          absX += parent.position.x;
+          absY += parent.position.y;
+        }
+      }
+
+      // Create sharedIsolate container at the candidate's absolute position (with padding offset)
+      const sharedIsolate: Node = {
+        id: sharedId,
+        type: 'sharedIsolate',
+        position: { x: absX - 24, y: absY - 30 },
+        data: {
+          label: 'Shared',
+          projects: projectNames,
+        },
+        style: { width: 260, height: 160, minWidth: 260, minHeight: 160 },
+      };
+
+      // Re-parent candidate into sharedIsolate, remove from old parent
+      updatedNodes = updatedNodes.map((n) =>
+        n.id === candidate.id
+          ? {
+              ...n,
+              parentId: sharedId,
+              position: { x: 24, y: 30 },
+              extent: 'parent' as const,
+              expandParent: true,
+            }
+          : n
+      );
+
+      // Insert sharedIsolate BEFORE the candidate (React Flow requires parent before child)
+      const candidateIdx = updatedNodes.findIndex((n) => n.id === candidate.id);
+      updatedNodes.splice(candidateIdx, 0, sharedIsolate);
+    }
+  }
+
+  return { nodes: updatedNodes, edges: updatedEdges };
+}
+
 export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (set) => ({
   nodes: [],
   edges: [],
@@ -99,7 +208,8 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
         );
       }
 
-      return { nodes: newNodes, edges: newEdges };
+      const shared = detectAndCreateSharedIsolates(newNodes, newEdges);
+      return { nodes: shared.nodes, edges: shared.edges };
     }),
 
   addNode: (type, position) => {
