@@ -28,7 +28,7 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
   );
 
   const handleClose = useCallback((tabId: string) => {
-    useAppStore.getState().closeTab(tabId);
+    useAppStore.getState().requestCloseTab(tabId);
   }, []);
 
   const handlePromote = useCallback((tabId: string) => {
@@ -125,7 +125,7 @@ export const TabBar: FC<TabBarProps> = ({ groupId, tabIds, activeTabId }) => {
                 />
               </ContextMenuTrigger>
               <ContextMenuContent>
-                <ContextMenuItem onSelect={() => useAppStore.getState().closeTab(id)}>
+                <ContextMenuItem onSelect={() => useAppStore.getState().requestCloseTab(id)}>
                   Close
                 </ContextMenuItem>
                 <ContextMenuItem onSelect={() => useAppStore.getState().closeOtherTabs(id)}>
