@@ -105,7 +105,7 @@ describe('canvas.slice', () => {
     expect(edges).toHaveLength(1);
     expect(edges[0].source).toBe(id1);
     expect(edges[0].target).toBe(id2);
-    expect(edges[0].type).toBe('smoothstep');
+    expect(edges[0].type).toBe('bezier');
   });
 
   it('setViewport updates viewport state', () => {
@@ -126,7 +126,7 @@ describe('canvas.slice', () => {
 
   it('setEdges replaces the edges array', () => {
     store.getState().setEdges([
-      { id: 'e1', source: 'a', target: 'b', type: 'smoothstep' },
+      { id: 'e1', source: 'a', target: 'b', type: 'bezier' },
     ]);
     expect(store.getState().edges).toHaveLength(1);
     expect(store.getState().edges[0].id).toBe('e1');
