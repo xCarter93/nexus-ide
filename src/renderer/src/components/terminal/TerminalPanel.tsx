@@ -1,4 +1,4 @@
-import { type FC, useCallback, useRef } from 'react';
+import { type FC, useCallback, useMemo, useRef } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { getOrCreateTerminal, disposeTerminal } from '@renderer/hooks/useTerminal';
 import { XTermView } from './XTermView';
@@ -9,10 +9,12 @@ interface TerminalPanelProps {
 }
 
 export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
-  const sessions = useAppStore((s) =>
-    Object.values(s.sessions).filter((t) => t.projectId === projectId),
-  );
+  const allSessions = useAppStore((s) => s.sessions);
   const activeSessionId = useAppStore((s) => s.activeSessionId);
+  const sessions = useMemo(
+    () => Object.values(allSessions).filter((t) => t.projectId === projectId),
+    [allSessions, projectId],
+  );
   const spawnedRef = useRef<Set<string>>(new Set());
 
   const activeSession =

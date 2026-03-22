@@ -1,4 +1,4 @@
-import { type FC, useCallback } from 'react';
+import { type FC, useCallback, useMemo } from 'react';
 import { FileCode, Plus, Terminal } from 'lucide-react';
 import * as monaco from 'monaco-editor';
 import { Button } from '@renderer/components/ui/button';
@@ -23,8 +23,10 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
     return tab ? tab.filePath.split('/').pop() ?? null : null;
   });
 
-  const terminalSessionCount = useAppStore(
-    (s) => Object.values(s.sessions).filter((t) => t.projectId === projectId).length
+  const allSessions = useAppStore((s) => s.sessions);
+  const terminalSessionCount = useMemo(
+    () => Object.values(allSessions).filter((t) => t.projectId === projectId).length,
+    [allSessions, projectId],
   );
 
   const activeTerminalTitle = useAppStore((s) => {
