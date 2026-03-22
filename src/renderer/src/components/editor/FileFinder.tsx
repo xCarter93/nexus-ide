@@ -31,13 +31,15 @@ function flattenTree(entries: FileEntry[]): string[] {
   return paths;
 }
 
+const EMPTY_TREE: FileEntry[] = [];
+
 export const FileFinder: FC = () => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const treeData = useAppStore((s) =>
-    activeProjectId ? s.treeData[activeProjectId] ?? [] : []
+    activeProjectId ? s.treeData[activeProjectId] ?? EMPTY_TREE : EMPTY_TREE
   );
   const projectRootPath = useAppStore((s) => {
     if (!activeProjectId) return '';
