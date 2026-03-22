@@ -60,6 +60,26 @@ const commands: CommandDef[] = [
       useAppStore.getState().setActiveProject(null);
     },
   },
+  {
+    id: 'new-terminal',
+    label: 'New Terminal',
+    action: () => {
+      const store = useAppStore.getState();
+      const activeProjectId = store.activeProjectId;
+      if (!activeProjectId) return;
+      const project = store.openProjects.find((p) => p.id === activeProjectId);
+      const cwd = project?.rootPath ?? '/';
+      store.createTerminalSession(activeProjectId, cwd);
+      store.setTerminalPanelVisible(true);
+    },
+  },
+  {
+    id: 'toggle-terminal',
+    label: 'Toggle Terminal Panel',
+    action: () => {
+      useAppStore.getState().toggleTerminalPanel();
+    },
+  },
 ];
 
 export const CommandPalette: FC = () => {

@@ -1,5 +1,5 @@
 import { type FC, useCallback } from 'react';
-import { FileCode, Plus } from 'lucide-react';
+import { FileCode, Plus, Terminal } from 'lucide-react';
 import * as monaco from 'monaco-editor';
 import { Button } from '@renderer/components/ui/button';
 import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip';
@@ -23,12 +23,33 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
     return tab ? tab.filePath.split('/').pop() ?? null : null;
   });
 
+  const terminalSessionCount = useAppStore(
+    (s) => Object.values(s.sessions).filter((t) => t.projectId === projectId).length
+  );
+
+  const activeTerminalTitle = useAppStore((s) => {
+    const id = s.activeSessionId;
+    return id && s.sessions[id]?.projectId === projectId ? s.sessions[id].title : null;
+  });
+
   const handleEditorChipClick = useCallback(() => {
     const editors = monaco.editor.getEditors();
     if (editors.length > 0) {
       editors[0].focus();
     }
   }, []);
+
+  const handleTerminalChipClick = useCallback(() => {
+    useAppStore.getState().setTerminalPanelVisible(true);
+  }, []);
+
+  const handlePlusClick = useCallback(() => {
+    const store = useAppStore.getState();
+    const project = store.openProjects.find((p) => p.id === projectId);
+    const cwd = project?.rootPath ?? '/';
+    store.createTerminalSession(projectId, cwd);
+    store.setTerminalPanelVisible(true);
+  }, [projectId]);
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -49,6 +70,22 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
           </Button>
         )}
 
+        {/* Terminal chip -- visible when terminal sessions exist */}
+        {terminalSessionCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleTerminalChipClick}
+            className="h-7 px-2 gap-1.5 text-ide-label"
+          >
+            <Terminal className="h-3.5 w-3.5 text-[oklch(0.65_0.17_55)]" />
+            <span>Terminal: {terminalSessionCount} session{terminalSessionCount !== 1 ? 's' : ''}</span>
+            {activeTerminalTitle && (
+              <span className="text-muted-foreground">&mdash; {activeTerminalTitle}</span>
+            )}
+          </Button>
+        )}
+
         {/* Spacer */}
         <div className="flex-1" />
 
@@ -59,9 +96,7 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
               variant="ghost"
               size="icon"
               className="h-9 w-9 border border-dashed border-border"
-              onClick={() => {
-                // Future: open dropdown with Terminal, Agent, Browser options
-              }}
+              onClick={handlePlusClick}
             >
               <Plus className="h-4 w-4" />
             </Button>
