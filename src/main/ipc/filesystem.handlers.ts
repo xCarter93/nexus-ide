@@ -1,5 +1,5 @@
 import { ipcMain, dialog, shell, BrowserWindow } from 'electron';
-import { writeFile } from 'fs/promises';
+import { readFile, writeFile } from 'fs/promises';
 import { FilesystemService } from '../services/filesystem.service';
 import { FileWatcherService } from '../services/file-watcher.service';
 import type { WatchEvent } from '@nexus-ide/shared';
@@ -52,6 +52,16 @@ export function registerFilesystemHandlers(): void {
   ipcMain.handle('fs:create-file', async (_event, filePath: string) => {
     assertValidPath(filePath);
     await writeFile(filePath, '', 'utf-8');
+  });
+
+  ipcMain.handle('fs:read-file', async (_event, filePath: string) => {
+    assertValidPath(filePath);
+    return readFile(filePath, 'utf-8');
+  });
+
+  ipcMain.handle('fs:write-file', async (_event, filePath: string, content: string) => {
+    assertValidPath(filePath);
+    await writeFile(filePath, content, 'utf-8');
   });
 
   ipcMain.handle('fs:rename', async (_event, oldPath: string, newPath: string) => {

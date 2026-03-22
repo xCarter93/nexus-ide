@@ -29,6 +29,8 @@ export interface IpcInvokeChannels {
   'fs:watch': { args: [projectId: string, rootPath: string]; return: void };
   'fs:unwatch': { args: [projectId: string]; return: void };
   'fs:create-file': { args: [filePath: string]; return: void };
+  'fs:read-file': { args: [filePath: string]; return: string };
+  'fs:write-file': { args: [filePath: string, content: string]; return: void };
 }
 
 // Event channels (main pushes to renderer, unidirectional)
