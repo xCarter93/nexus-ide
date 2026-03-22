@@ -19,8 +19,11 @@ export interface SplitGroup {
 
 export interface EditorSlice {
   tabs: Record<string, EditorTab>;
-  splitGroups: SplitGroup[];
-  activeSplitGroupId: string | null;
+  projectSplitGroups: Record<string, SplitGroup[]>;
+  projectActiveSplitGroupId: Record<string, string | null>;
+
+  getProjectSplitGroups: (projectId: string) => SplitGroup[];
+  getProjectActiveSplitGroupId: (projectId: string) => string | null;
 
   openTab: (opts: {
     filePath: string;
@@ -30,12 +33,12 @@ export interface EditorSlice {
   }) => void;
   closeTab: (tabId: string) => void;
   setActiveTab: (tabId: string) => void;
-  setActiveSplitGroup: (groupId: string) => void;
+  setActiveSplitGroup: (projectId: string, groupId: string) => void;
   markDirty: (tabId: string, dirty: boolean) => void;
   promotePreview: (tabId: string) => void;
-  splitRight: () => void;
+  splitRight: (projectId: string) => void;
   moveTab: (tabId: string, targetGroupId: string, index?: number) => void;
-  reorderTab: (groupId: string, fromIndex: number, toIndex: number) => void;
+  reorderTab: (projectId: string, groupId: string, fromIndex: number, toIndex: number) => void;
   closeAllTabs: (projectId?: string) => void;
   closeOtherTabs: (tabId: string) => void;
   closeSavedTabs: (groupId: string) => void;
@@ -49,9 +52,17 @@ export interface EditorSlice {
 
 export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (set, get) => ({
   tabs: {},
-  splitGroups: [],
-  activeSplitGroupId: null,
+  projectSplitGroups: {},
+  projectActiveSplitGroupId: {},
   pendingCloseTabId: null,
+
+  getProjectSplitGroups: (projectId) => {
+    return get().projectSplitGroups[projectId] ?? [];
+  },
+
+  getProjectActiveSplitGroupId: (projectId) => {
+    return get().projectActiveSplitGroupId[projectId] ?? null;
+  },
 
   openTab: (opts) => {
     const { filePath, language, projectId, isPreview = true } = opts;
@@ -69,26 +80,33 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
         updates.isPreview = false;
       }
 
+      const groups = state.projectSplitGroups[projectId] ?? [];
       // Find which group contains this tab and focus it
-      const group = state.splitGroups.find((g) => g.tabIds.includes(existingTab.id));
+      const group = groups.find((g) => g.tabIds.includes(existingTab.id));
       set({
         tabs: Object.keys(updates).length > 0
           ? { ...state.tabs, [existingTab.id]: { ...existingTab, ...updates } }
           : state.tabs,
-        activeSplitGroupId: group ? group.id : state.activeSplitGroupId,
-        splitGroups: state.splitGroups.map((g) =>
-          g.id === group?.id ? { ...g, activeTabId: existingTab.id } : g
-        ),
+        projectActiveSplitGroupId: {
+          ...state.projectActiveSplitGroupId,
+          [projectId]: group ? group.id : (state.projectActiveSplitGroupId[projectId] ?? null),
+        },
+        projectSplitGroups: {
+          ...state.projectSplitGroups,
+          [projectId]: groups.map((g) =>
+            g.id === group?.id ? { ...g, activeTabId: existingTab.id } : g
+          ),
+        },
       });
       return;
     }
 
-    // Find active split group
-    let splitGroups = [...state.splitGroups];
-    let activeSplitGroupId = state.activeSplitGroupId;
+    // Find active split group for this project
+    let splitGroups = [...(state.projectSplitGroups[projectId] ?? [])];
+    let activeSplitGroupId = state.projectActiveSplitGroupId[projectId] ?? null;
     const tabs = { ...state.tabs };
 
-    // Create first split group if none exist
+    // Create first split group if none exist for this project
     if (splitGroups.length === 0) {
       const newGroup: SplitGroup = { id: nanoid(), tabIds: [], activeTabId: null };
       splitGroups = [newGroup];
@@ -128,14 +146,22 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
     activeGroup.activeTabId = newTab.id;
     splitGroups[activeGroupIndex] = activeGroup;
 
-    set({ tabs, splitGroups, activeSplitGroupId });
+    set({
+      tabs,
+      projectSplitGroups: { ...state.projectSplitGroups, [projectId]: splitGroups },
+      projectActiveSplitGroupId: { ...state.projectActiveSplitGroupId, [projectId]: activeSplitGroupId },
+    });
   },
 
   closeTab: (tabId) => {
     const state = get();
+    const tab = state.tabs[tabId];
+    if (!tab) return;
+    const projectId = tab.projectId;
+
     const tabs = { ...state.tabs };
-    let splitGroups = state.splitGroups.map((g) => ({ ...g, tabIds: [...g.tabIds] }));
-    let activeSplitGroupId = state.activeSplitGroupId;
+    let splitGroups = (state.projectSplitGroups[projectId] ?? []).map((g) => ({ ...g, tabIds: [...g.tabIds] }));
+    let activeSplitGroupId = state.projectActiveSplitGroupId[projectId] ?? null;
 
     // Find which group contains this tab
     const groupIndex = splitGroups.findIndex((g) => g.tabIds.includes(tabId));
@@ -157,24 +183,45 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
       group.activeTabId = group.tabIds[group.tabIds.length - 1];
     }
 
-    set({ tabs, splitGroups, activeSplitGroupId });
+    set({
+      tabs,
+      projectSplitGroups: { ...state.projectSplitGroups, [projectId]: splitGroups },
+      projectActiveSplitGroupId: { ...state.projectActiveSplitGroupId, [projectId]: activeSplitGroupId },
+    });
   },
 
   setActiveTab: (tabId) => {
     const state = get();
-    const group = state.splitGroups.find((g) => g.tabIds.includes(tabId));
+    const tab = state.tabs[tabId];
+    if (!tab) return;
+    const projectId = tab.projectId;
+
+    const groups = state.projectSplitGroups[projectId] ?? [];
+    const group = groups.find((g) => g.tabIds.includes(tabId));
     if (!group) return;
 
     set({
-      splitGroups: state.splitGroups.map((g) =>
-        g.id === group.id ? { ...g, activeTabId: tabId } : g
-      ),
-      activeSplitGroupId: group.id,
+      projectSplitGroups: {
+        ...state.projectSplitGroups,
+        [projectId]: groups.map((g) =>
+          g.id === group.id ? { ...g, activeTabId: tabId } : g
+        ),
+      },
+      projectActiveSplitGroupId: {
+        ...state.projectActiveSplitGroupId,
+        [projectId]: group.id,
+      },
     });
   },
 
-  setActiveSplitGroup: (groupId) => {
-    set({ activeSplitGroupId: groupId });
+  setActiveSplitGroup: (projectId, groupId) => {
+    const state = get();
+    set({
+      projectActiveSplitGroupId: {
+        ...state.projectActiveSplitGroupId,
+        [projectId]: groupId,
+      },
+    });
   },
 
   markDirty: (tabId, dirty) => {
@@ -203,11 +250,13 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
     });
   },
 
-  splitRight: () => {
+  splitRight: (projectId) => {
     const state = get();
-    if (state.splitGroups.length >= 4) return;
+    const groups = state.projectSplitGroups[projectId] ?? [];
+    if (groups.length >= 4) return;
 
-    const activeGroup = state.splitGroups.find((g) => g.id === state.activeSplitGroupId);
+    const activeSplitGroupId = state.projectActiveSplitGroupId[projectId] ?? null;
+    const activeGroup = groups.find((g) => g.id === activeSplitGroupId);
     if (!activeGroup?.activeTabId) return;
 
     const activeTab = state.tabs[activeGroup.activeTabId];
@@ -230,23 +279,25 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
     };
 
     // Insert new group after active group
-    const activeGroupIndex = state.splitGroups.findIndex(
-      (g) => g.id === state.activeSplitGroupId
-    );
-    const splitGroups = [...state.splitGroups];
+    const activeGroupIndex = groups.findIndex((g) => g.id === activeSplitGroupId);
+    const splitGroups = [...groups];
     splitGroups.splice(activeGroupIndex + 1, 0, newGroup);
 
     set({
       tabs: { ...state.tabs, [newTab.id]: newTab },
-      splitGroups,
-      activeSplitGroupId: newGroup.id,
+      projectSplitGroups: { ...state.projectSplitGroups, [projectId]: splitGroups },
+      projectActiveSplitGroupId: { ...state.projectActiveSplitGroupId, [projectId]: newGroup.id },
     });
   },
 
   moveTab: (tabId, targetGroupId, index) => {
     const state = get();
-    let splitGroups = state.splitGroups.map((g) => ({ ...g, tabIds: [...g.tabIds] }));
-    let activeSplitGroupId = state.activeSplitGroupId;
+    const tab = state.tabs[tabId];
+    if (!tab) return;
+    const projectId = tab.projectId;
+
+    let splitGroups = (state.projectSplitGroups[projectId] ?? []).map((g) => ({ ...g, tabIds: [...g.tabIds] }));
+    let activeSplitGroupId = state.projectActiveSplitGroupId[projectId] ?? null;
 
     // Find source group
     const sourceGroup = splitGroups.find((g) => g.tabIds.includes(tabId));
@@ -273,12 +324,16 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
       }
     }
 
-    set({ splitGroups, activeSplitGroupId: targetGroupId });
+    set({
+      projectSplitGroups: { ...state.projectSplitGroups, [projectId]: splitGroups },
+      projectActiveSplitGroupId: { ...state.projectActiveSplitGroupId, [projectId]: targetGroupId },
+    });
   },
 
-  reorderTab: (groupId, fromIndex, toIndex) => {
+  reorderTab: (projectId, groupId, fromIndex, toIndex) => {
     const state = get();
-    const splitGroups = state.splitGroups.map((g) => {
+    const groups = state.projectSplitGroups[projectId] ?? [];
+    const splitGroups = groups.map((g) => {
       if (g.id !== groupId) return g;
       const tabIds = [...g.tabIds];
       const [moved] = tabIds.splice(fromIndex, 1);
@@ -287,14 +342,16 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
       return { ...g, tabIds };
     });
 
-    set({ splitGroups });
+    set({
+      projectSplitGroups: { ...state.projectSplitGroups, [projectId]: splitGroups },
+    });
   },
 
   closeAllTabs: (projectId) => {
     const state = get();
 
     if (!projectId) {
-      set({ tabs: {}, splitGroups: [], activeSplitGroupId: null });
+      set({ tabs: {}, projectSplitGroups: {}, projectActiveSplitGroupId: {} });
       return;
     }
 
@@ -310,38 +367,26 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
       delete tabs[id];
     }
 
-    // Remove tab IDs from groups and clean up empty groups
-    let splitGroups = state.splitGroups
-      .map((g) => ({
-        ...g,
-        tabIds: g.tabIds.filter((id) => !tabIdsToRemove.has(id)),
-        activeTabId: tabIdsToRemove.has(g.activeTabId ?? '')
-          ? null
-          : g.activeTabId,
-      }))
-      .filter((g) => g.tabIds.length > 0);
+    // Remove this project's split groups entirely
+    const { [projectId]: _removed, ...restGroups } = state.projectSplitGroups;
+    const { [projectId]: _removedActive, ...restActive } = state.projectActiveSplitGroupId;
 
-    // Fix activeTabId for groups that lost their active tab
-    splitGroups = splitGroups.map((g) => ({
-      ...g,
-      activeTabId: g.activeTabId ?? g.tabIds[g.tabIds.length - 1] ?? null,
-    }));
-
-    let activeSplitGroupId = state.activeSplitGroupId;
-    if (!splitGroups.find((g) => g.id === activeSplitGroupId)) {
-      activeSplitGroupId = splitGroups.length > 0 ? splitGroups[0].id : null;
-    }
-
-    set({ tabs, splitGroups, activeSplitGroupId });
+    set({
+      tabs,
+      projectSplitGroups: restGroups,
+      projectActiveSplitGroupId: restActive,
+    });
   },
 
   closeOtherTabs: (tabId) => {
     const state = get();
     const tab = state.tabs[tabId];
     if (!tab) return;
+    const projectId = tab.projectId;
 
+    const groups = state.projectSplitGroups[projectId] ?? [];
     // Find the group containing this tab
-    const group = state.splitGroups.find((g) => g.tabIds.includes(tabId));
+    const group = groups.find((g) => g.tabIds.includes(tabId));
     if (!group) return;
 
     // Remove all other tabs in this group
@@ -354,15 +399,30 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
 
     set({
       tabs,
-      splitGroups: state.splitGroups.map((g) =>
-        g.id === group.id ? { ...g, tabIds: [tabId], activeTabId: tabId } : g
-      ),
+      projectSplitGroups: {
+        ...state.projectSplitGroups,
+        [projectId]: groups.map((g) =>
+          g.id === group.id ? { ...g, tabIds: [tabId], activeTabId: tabId } : g
+        ),
+      },
     });
   },
 
   closeSavedTabs: (groupId) => {
     const state = get();
-    const group = state.splitGroups.find((g) => g.id === groupId);
+
+    // Find which project this group belongs to
+    let projectId: string | null = null;
+    for (const [pid, groups] of Object.entries(state.projectSplitGroups)) {
+      if (groups.some((g) => g.id === groupId)) {
+        projectId = pid;
+        break;
+      }
+    }
+    if (!projectId) return;
+
+    const groups = state.projectSplitGroups[projectId] ?? [];
+    const group = groups.find((g) => g.id === groupId);
     if (!group) return;
 
     const tabs = { ...state.tabs };
@@ -374,16 +434,16 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
     }
 
     let splitGroups: SplitGroup[];
-    let activeSplitGroupId = state.activeSplitGroupId;
+    let activeSplitGroupId = state.projectActiveSplitGroupId[projectId] ?? null;
 
     if (remainingTabIds.length === 0) {
       // Remove empty group
-      splitGroups = state.splitGroups.filter((g) => g.id !== groupId);
+      splitGroups = groups.filter((g) => g.id !== groupId);
       if (activeSplitGroupId === groupId) {
         activeSplitGroupId = splitGroups.length > 0 ? splitGroups[0].id : null;
       }
     } else {
-      splitGroups = state.splitGroups.map((g) =>
+      splitGroups = groups.map((g) =>
         g.id === groupId
           ? {
               ...g,
@@ -396,7 +456,11 @@ export const createEditorSlice: StateCreator<AppStore, [], [], EditorSlice> = (s
       );
     }
 
-    set({ tabs, splitGroups, activeSplitGroupId });
+    set({
+      tabs,
+      projectSplitGroups: { ...state.projectSplitGroups, [projectId]: splitGroups },
+      projectActiveSplitGroupId: { ...state.projectActiveSplitGroupId, [projectId]: activeSplitGroupId },
+    });
   },
 
   getProjectTabs: (projectId) => {
