@@ -96,7 +96,7 @@ function TerminalNodeComponent({ data, selected }: NodeProps) {
 
       {/* Body - click to expand */}
       <div
-        className="bg-card px-2 py-2 flex-1 flex items-center cursor-pointer"
+        className="bg-card px-2 py-2 flex-1 flex items-center cursor-pointer nodrag nowheel"
         onClick={() => setExpanded(true)}
       >
         <span className="text-ide-label text-muted-foreground truncate">
