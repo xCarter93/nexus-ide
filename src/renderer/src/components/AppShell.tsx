@@ -40,8 +40,12 @@ export const AppShell: FC = () => {
         <div className="flex-1" style={{ display: isIDEMode ? 'none' : 'flex' }}>
           <Canvas />
         </div>
-        {/* IDE layout only rendered when active */}
-        {isIDEMode && <IDELayout projectId={activeProjectId} />}
+        {/* IDE layout always mounted when project active, hidden with CSS to preserve terminal state */}
+        {activeProjectId && (
+          <div className="flex-1" style={{ display: isIDEMode ? 'flex' : 'none' }}>
+            <IDELayout projectId={activeProjectId} />
+          </div>
+        )}
       </div>
       <StatusBar />
       <CommandPalette />

@@ -1,8 +1,11 @@
-import { type FC, useCallback, useMemo, useRef } from 'react';
+import { type FC, useCallback, useMemo } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { getOrCreateTerminal, disposeTerminal } from '@renderer/hooks/useTerminal';
 import { XTermView } from './XTermView';
 import { TerminalTabBar } from './TerminalTabBar';
+
+// Module-level set survives component unmount/remount (mode switches)
+const spawnedSessions = new Set<string>();
 
 interface TerminalPanelProps {
   projectId: string;
@@ -15,7 +18,6 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
     () => Object.values(allSessions).filter((t) => t.projectId === projectId),
     [allSessions, projectId],
   );
-  const spawnedRef = useRef<Set<string>>(new Set());
 
   const activeSession =
     activeSessionId && sessions.find((s) => s.id === activeSessionId)
@@ -34,7 +36,7 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
     (sessionId: string) => {
       disposeTerminal(sessionId);
       useAppStore.getState().killTerminalSession(sessionId);
-      spawnedRef.current.delete(sessionId);
+      spawnedSessions.delete(sessionId);
     },
     [],
   );
@@ -45,12 +47,12 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
 
   const handleReady = useCallback(
     (sessionId: string, cols: number, rows: number) => {
-      if (!spawnedRef.current.has(sessionId)) {
+      if (!spawnedSessions.has(sessionId)) {
         const store = useAppStore.getState();
         const session = store.sessions[sessionId];
         if (session) {
           window.nexus.invoke('pty:spawn', sessionId, session.cwd, cols, rows);
-          spawnedRef.current.add(sessionId);
+          spawnedSessions.add(sessionId);
         }
       }
     },
@@ -79,8 +81,6 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
     );
   }
 
-  const terminalEntry = activeSession ? getOrCreateTerminal(activeSession) : null;
-
   return (
     <div className="h-full bg-card flex flex-col">
       <TerminalTabBar
@@ -91,17 +91,26 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
         onCloseSession={handleCloseSession}
         onNewSession={handleNewSession}
       />
-      <div className="flex-1 overflow-hidden">
-        {activeSession && terminalEntry && (
-          <XTermView
-            key={activeSession}
-            sessionId={activeSession}
-            terminal={terminalEntry.terminal}
-            fitAddon={terminalEntry.fitAddon}
-            onReady={(cols, rows) => handleReady(activeSession, cols, rows)}
-            onFocus={() => terminalEntry.terminal.focus()}
-          />
-        )}
+      <div className="flex-1 overflow-hidden relative">
+        {sessions.map((session) => {
+          const entry = getOrCreateTerminal(session.id);
+          const isActive = session.id === activeSession;
+          return (
+            <div
+              key={session.id}
+              className="absolute inset-0"
+              style={{ display: isActive ? 'block' : 'none' }}
+            >
+              <XTermView
+                sessionId={session.id}
+                terminal={entry.terminal}
+                fitAddon={entry.fitAddon}
+                onReady={(cols, rows) => handleReady(session.id, cols, rows)}
+                onFocus={() => entry.terminal.focus()}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

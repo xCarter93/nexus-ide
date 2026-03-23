@@ -24,7 +24,16 @@ export function XTermView({
 
   useEffect(() => {
     if (!containerRef.current) return;
-    terminal.open(containerRef.current);
+
+    // xterm.js Terminal.open() no-ops if already opened (checks _coreBrowserService).
+    // Detect already-opened terminal and reattach its DOM element instead.
+    const alreadyOpened = (terminal as any)._core?._coreBrowserService;
+    if (alreadyOpened && terminal.element) {
+      containerRef.current.appendChild(terminal.element);
+    } else {
+      terminal.open(containerRef.current);
+    }
+
     fitAddon.fit();
     onReady?.(terminal.cols, terminal.rows);
 
