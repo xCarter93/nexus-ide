@@ -49,7 +49,8 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
     const store = useAppStore.getState();
     const project = store.openProjects.find((p) => p.id === projectId);
     const cwd = project?.rootPath ?? '/';
-    store.createTerminalSession(projectId, cwd);
+    const sessionId = store.createTerminalSession(projectId, cwd);
+    store.addNode('terminal', { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 }, { sessionId, label: store.sessions[sessionId]?.title ?? 'Terminal' });
     store.setTerminalPanelVisible(true);
   }, [projectId]);
 

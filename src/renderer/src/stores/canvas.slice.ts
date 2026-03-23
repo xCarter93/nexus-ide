@@ -26,7 +26,7 @@ export interface CanvasSlice {
   onConnect: (connection: Connection) => void;
 
   // Custom actions
-  addNode: (type: string, position: { x: number; y: number }) => string;
+  addNode: (type: string, position: { x: number; y: number }, extraData?: Record<string, unknown>) => string;
   addProjectToCanvas: (projectId: string, name: string, position: { x: number; y: number }) => void;
   removeNode: (id: string) => void;
   selectNodes: (ids: string[]) => void;
@@ -212,13 +212,13 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
       return { nodes: shared.nodes, edges: shared.edges };
     }),
 
-  addNode: (type, position) => {
+  addNode: (type, position, extraData) => {
     const id = nanoid();
     const newNode: Node = {
       id,
       type,
       position,
-      data: { label: type.charAt(0).toUpperCase() + type.slice(1) + ' Node' },
+      data: { label: type.charAt(0).toUpperCase() + type.slice(1) + ' Node', ...extraData },
     };
     set((state) => ({ nodes: [...state.nodes, newNode] }));
     return id;

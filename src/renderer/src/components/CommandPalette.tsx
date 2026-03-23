@@ -69,7 +69,8 @@ const commands: CommandDef[] = [
       if (!activeProjectId) return;
       const project = store.openProjects.find((p) => p.id === activeProjectId);
       const cwd = project?.rootPath ?? '/';
-      store.createTerminalSession(activeProjectId, cwd);
+      const sessionId = store.createTerminalSession(activeProjectId, cwd);
+      store.addNode('terminal', { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 }, { sessionId, label: store.sessions[sessionId]?.title ?? 'Terminal' });
       store.setTerminalPanelVisible(true);
     },
   },
