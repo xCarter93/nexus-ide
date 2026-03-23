@@ -53,9 +53,15 @@ export const createTerminalSlice: StateCreator<AppStore, [], [], TerminalSlice> 
   removeSession: (id) =>
     set((state) => {
       const { [id]: _, ...rest } = state.sessions;
+      const remainingIds = Object.keys(rest);
+      const isEmpty = remainingIds.length === 0;
       return {
         sessions: rest,
-        activeSessionId: state.activeSessionId === id ? null : state.activeSessionId,
+        activeSessionId:
+          state.activeSessionId === id
+            ? (remainingIds[0] ?? null)
+            : state.activeSessionId,
+        terminalPanelVisible: isEmpty ? false : state.terminalPanelVisible,
       };
     }),
 
