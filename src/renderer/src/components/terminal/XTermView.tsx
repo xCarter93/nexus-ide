@@ -38,6 +38,10 @@ export function XTermView({
     onReady?.(terminal.cols, terminal.rows);
 
     const ro = new ResizeObserver(() => {
+      // Guard against zero-dimension containers (e.g. display:none tabs).
+      // Calling fit() at 0x0 corrupts the terminal buffer.
+      const el = containerRef.current;
+      if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
       fitAddon.fit();
       window.nexus.invoke('pty:resize', sessionId, terminal.cols, terminal.rows);
     });

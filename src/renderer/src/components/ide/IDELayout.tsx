@@ -32,7 +32,6 @@ export const IDELayout: FC<IDELayoutProps> = ({ projectId }) => {
         <ResizablePanel defaultSize="75">
           <ResizablePanelGroup
             orientation="vertical"
-            key={terminalPanelVisible ? 'with-terminal' : 'no-terminal'}
           >
             <ResizablePanel
               defaultSize={terminalPanelVisible ? '70' : '100'}

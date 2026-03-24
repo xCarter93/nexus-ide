@@ -10,7 +10,7 @@ import {
   applyEdgeChanges,
   addEdge,
 } from '@xyflow/react';
-import { getNextLinearPosition } from '@renderer/lib/isolate-bounds';
+import { getNextLinearPosition, computeIsolateBounds } from '@renderer/lib/isolate-bounds';
 import type { AppStore } from './index';
 
 export interface CanvasSlice {
@@ -27,8 +27,10 @@ export interface CanvasSlice {
 
   // Custom actions
   addNode: (type: string, position: { x: number; y: number }, extraData?: Record<string, unknown>) => string;
+  addNodeToIsolate: (type: string, projectId: string, extraData?: Record<string, unknown>) => string;
   addProjectToCanvas: (projectId: string, name: string, position: { x: number; y: number }) => void;
   removeNode: (id: string) => void;
+  shiftSiblingsForResize: (nodeId: string, widthDelta: number) => void;
   selectNodes: (ids: string[]) => void;
   setViewport: (viewport: { x: number; y: number; zoom: number }) => void;
   setNodes: (nodes: Node[]) => void;
@@ -144,7 +146,7 @@ function detectAndCreateSharedIsolates(
   return { nodes: updatedNodes, edges: updatedEdges };
 }
 
-export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (set) => ({
+export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (set, get) => ({
   nodes: [],
   edges: [],
   selectedNodeIds: [],
@@ -224,6 +226,59 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
     return id;
   },
 
+  addNodeToIsolate: (type, projectId, extraData) => {
+    const id = nanoid();
+    set((state) => {
+      const isolate = state.nodes.find(
+        (n) => n.type === 'projectIsolate' && n.data.projectId === projectId,
+      );
+
+      if (!isolate) {
+        // No isolate found — fall back to free-floating node
+        const newNode: Node = {
+          id,
+          type,
+          position: { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 },
+          data: { label: type.charAt(0).toUpperCase() + type.slice(1) + ' Node', projectId, ...extraData },
+        };
+        return { nodes: [...state.nodes, newNode] };
+      }
+
+      const siblings = state.nodes.filter((n) => n.parentId === isolate.id);
+      const nextPos = getNextLinearPosition(siblings);
+
+      const newNode: Node = {
+        id,
+        type,
+        position: nextPos,
+        parentId: isolate.id,
+        extent: 'parent' as const,
+        expandParent: true,
+        data: { label: type.charAt(0).toUpperCase() + type.slice(1) + ' Node', projectId, ...extraData },
+      };
+
+      // Connect to the last sibling (left-to-right: right-source → left-target)
+      const lastSibling = siblings[siblings.length - 1];
+      const newEdges = lastSibling
+        ? [
+            ...state.edges,
+            {
+              id: `e-${lastSibling.id}-${id}`,
+              source: lastSibling.id,
+              sourceHandle: 'right-source',
+              target: id,
+              targetHandle: 'left-target',
+              type: 'bezier',
+            },
+          ]
+        : state.edges;
+
+      return { nodes: [...state.nodes, newNode], edges: newEdges };
+    });
+
+    return id;
+  },
+
   addProjectToCanvas: (projectId, name, position) => {
     const isolateId = `isolate-${projectId}`;
     const cardId = `card-${projectId}`;
@@ -258,6 +313,71 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
       nodes: state.nodes.filter((n) => n.id !== id),
       edges: state.edges.filter((e) => e.source !== id && e.target !== id),
     })),
+
+  shiftSiblingsForResize: (nodeId, widthDelta) => {
+    let parentId: string | undefined;
+
+    set((state) => {
+      const node = state.nodes.find((n) => n.id === nodeId);
+      if (!node || !node.parentId) return state;
+
+      parentId = node.parentId;
+      const currentW = node.measured?.width ?? 200;
+      const targetW = currentW + widthDelta;
+      const targetH = widthDelta > 0 ? 400 : 80;
+      const nodeRight = node.position.x + currentW;
+
+      const updatedNodes = state.nodes.map((n) => {
+        if (n.id === nodeId) {
+          return { ...n, measured: { width: targetW, height: targetH } };
+        }
+        if (n.parentId === node.parentId && n.position.x >= nodeRight - 1) {
+          return { ...n, position: { ...n.position, x: n.position.x + widthDelta } };
+        }
+        return n;
+      });
+
+      const isolate = updatedNodes.find((n) => n.id === node.parentId);
+      if (isolate) {
+        const children = updatedNodes.filter((n) => n.parentId === isolate.id);
+        const bounds = computeIsolateBounds(children);
+        return {
+          nodes: updatedNodes.map((n) =>
+            n.id === isolate.id
+              ? { ...n, style: { ...n.style, width: bounds.width, height: bounds.height, minWidth: bounds.width, minHeight: bounds.height } }
+              : n,
+          ),
+        };
+      }
+
+      return { nodes: updatedNodes };
+    });
+
+    // React Flow's onNodesChange may overwrite our `measured` update with
+    // stale dimensions before recalculateIsolateBounds runs, re-expanding
+    // the isolate. Schedule a post-render correction after RF has re-measured.
+    if (parentId) {
+      const isolateId = parentId;
+      requestAnimationFrame(() => {
+        const nodes = get().nodes;
+        const isolate = nodes.find((n) => n.id === isolateId);
+        if (!isolate) return;
+        const children = nodes.filter((n) => n.parentId === isolateId);
+        const bounds = computeIsolateBounds(children);
+        const curW = (isolate.style?.width as number) ?? 0;
+        const curH = (isolate.style?.height as number) ?? 0;
+        if (Math.abs(bounds.width - curW) > 1 || Math.abs(bounds.height - curH) > 1) {
+          set((state) => ({
+            nodes: state.nodes.map((n) =>
+              n.id === isolateId
+                ? { ...n, style: { ...n.style, width: bounds.width, height: bounds.height, minWidth: bounds.width, minHeight: bounds.height } }
+                : n,
+            ),
+          }));
+        }
+      });
+    }
+  },
 
   selectNodes: (ids) => set({ selectedNodeIds: ids }),
   setViewport: (viewport) => set({ viewport }),

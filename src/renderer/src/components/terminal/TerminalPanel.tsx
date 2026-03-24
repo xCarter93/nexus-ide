@@ -1,4 +1,5 @@
 import { type FC, useCallback, useMemo } from 'react';
+import { Terminal } from 'lucide-react';
 import { useAppStore } from '@renderer/stores';
 import { getOrCreateTerminal, disposeTerminal } from '@renderer/hooks/useTerminal';
 import { XTermView } from './XTermView';
@@ -62,7 +63,7 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
   // Empty state
   if (sessions.length === 0) {
     return (
-      <div className="h-full bg-card flex flex-col">
+      <div className="h-full bg-[#1a1b23] flex flex-col">
         <TerminalTabBar
           projectId={projectId}
           sessions={sessions}
@@ -71,10 +72,11 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
           onCloseSession={handleCloseSession}
           onNewSession={handleNewSession}
         />
-        <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-2">
-          <p className="text-ide-heading font-semibold">No terminal sessions</p>
-          <p className="text-ide-body">
-            Click + or run &apos;New Terminal&apos; from the command palette to open a shell.
+        <div className="flex-1 flex flex-col items-center justify-center gap-2">
+          <Terminal className="h-8 w-8 text-muted-foreground/30" />
+          <p className="text-ide-body text-muted-foreground/60">No terminal sessions</p>
+          <p className="text-ide-label text-muted-foreground/40">
+            Click + or press <kbd className="px-1 py-0.5 rounded bg-white/[0.06] text-muted-foreground/60 text-[10px]">Cmd+Shift+P</kbd> &rarr; New Terminal
           </p>
         </div>
       </div>
@@ -82,7 +84,7 @@ export const TerminalPanel: FC<TerminalPanelProps> = ({ projectId }) => {
   }
 
   return (
-    <div className="h-full bg-card flex flex-col">
+    <div className="h-full bg-[#1a1b23] flex flex-col">
       <TerminalTabBar
         projectId={projectId}
         sessions={sessions}

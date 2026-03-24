@@ -50,7 +50,7 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
     const project = store.openProjects.find((p) => p.id === projectId);
     const cwd = project?.rootPath ?? '/';
     const sessionId = store.createTerminalSession(projectId, cwd);
-    store.addNode('terminal', { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 }, { sessionId, label: store.sessions[sessionId]?.title ?? 'Terminal' });
+    store.addNodeToIsolate('terminal', projectId, { sessionId, label: store.sessions[sessionId]?.title ?? 'Terminal' });
     store.setTerminalPanelVisible(true);
   }, [projectId]);
 
