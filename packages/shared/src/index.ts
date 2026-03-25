@@ -37,3 +37,19 @@ export type {
   ModelInfo,
   AgentSessionMeta,
 } from './types/agent';
+
+export type {
+  GitFileStatus,
+  ChangedFile,
+  GitStatus,
+  BranchInfo,
+  CommitInfo,
+  FileDiffContents,
+} from './types/git';
+
+export type {
+  McpServerStatus,
+  McpServerConfig,
+  McpServerInfo,
+  McpToolInfo,
+} from './types/mcp';

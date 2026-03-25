@@ -4,6 +4,8 @@
 
 import type { FileEntry, FileStat, WatchEvent } from './types/filesystem';
 import type { AgentSessionMeta, AgentMessage, ModelInfo, StreamEvent } from './types/agent';
+import type { GitStatus, BranchInfo, CommitInfo, FileDiffContents } from './types/git';
+import type { McpServerConfig, McpServerInfo, McpServerStatus, McpToolInfo } from './types/mcp';
 
 // Request-response channels (renderer invokes, main handles)
 export interface IpcInvokeChannels {
@@ -59,6 +61,36 @@ export interface IpcInvokeChannels {
   'agent:submit-tool-result': { args: [sessionId: string, toolCallId: string, result: string]; return: void };
   'agent:get-command-allowlist': { args: []; return: string[] };
   'agent:set-command-allowlist': { args: [patterns: string[]]; return: void };
+
+  // Git operations
+  'git:is-repo': { args: [projectPath: string]; return: boolean };
+  'git:init': { args: [projectPath: string]; return: void };
+  'git:status': { args: [projectPath: string]; return: GitStatus };
+  'git:stage': { args: [projectPath: string, filePaths: string[]]; return: void };
+  'git:unstage': { args: [projectPath: string, filePaths: string[]]; return: void };
+  'git:stage-all': { args: [projectPath: string]; return: void };
+  'git:unstage-all': { args: [projectPath: string]; return: void };
+  'git:commit': { args: [projectPath: string, message: string]; return: void };
+  'git:push': { args: [projectPath: string]; return: void };
+  'git:pull': { args: [projectPath: string]; return: void };
+  'git:branches': { args: [projectPath: string]; return: BranchInfo };
+  'git:checkout': { args: [projectPath: string, branch: string]; return: void };
+  'git:create-branch': { args: [projectPath: string, branchName: string]; return: void };
+  'git:diff': { args: [projectPath: string, filePath: string]; return: FileDiffContents };
+  'git:log': { args: [projectPath: string, limit: number]; return: CommitInfo[] };
+  'git:undo': { args: [projectPath: string]; return: void };
+  'git:watch': { args: [projectPath: string]; return: void };
+  'git:unwatch': { args: [projectPath: string]; return: void };
+
+  // MCP operations
+  'mcp:list-servers': { args: []; return: McpServerInfo[] };
+  'mcp:start-server': { args: [serverId: string]; return: void };
+  'mcp:stop-server': { args: [serverId: string]; return: void };
+  'mcp:restart-server': { args: [serverId: string]; return: void };
+  'mcp:get-tools': { args: []; return: McpToolInfo[] };
+  'mcp:save-config': { args: [config: McpServerConfig]; return: void };
+  'mcp:remove-config': { args: [serverId: string]; return: void };
+  'mcp:list-configs': { args: []; return: McpServerConfig[] };
 }
 
 // Event channels (main pushes to renderer, unidirectional)
@@ -77,4 +109,10 @@ export interface IpcEventChannels {
   'agent:stream': { sessionId: string; events: StreamEvent[] };
   'agent:tool-request': { sessionId: string; toolCall: { id: string; name: string; args: Record<string, unknown> } };
   'agent:status': { sessionId: string; status: string; error?: string };
+
+  // Git events
+  'git:status-changed': { projectPath: string };
+
+  // MCP events
+  'mcp:server-status': { serverId: string; status: McpServerStatus; error?: string };
 }
