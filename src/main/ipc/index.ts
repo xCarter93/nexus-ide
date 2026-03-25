@@ -6,6 +6,8 @@ import { registerCredentialHandlers } from './credentials.handlers';
 import { registerFilesystemHandlers, cleanupFilesystemHandlers } from './filesystem.handlers';
 import { registerPtyHandlers, cleanupPtyHandlers } from './pty.handlers';
 import { registerAgentHandlers, cleanupAgentHandlers } from './agent.handlers';
+import { registerMcpHandlers, cleanupMcpHandlers } from './mcp.handlers';
+import { registerGitHandlers, cleanupGitHandlers } from './git.handlers';
 import { registerAdapter } from '../services/llm/provider-adapter';
 import { AnthropicAdapter } from '../services/llm/anthropic-adapter';
 import { OpenAIAdapter } from '../services/llm/openai-adapter';
@@ -33,9 +35,17 @@ export function registerAllHandlers(): void {
 
   // Register agent IPC handlers
   registerAgentHandlers(credentialStore, agentSessionStore);
+
+  // Register MCP handlers (server lifecycle, tool discovery, config persistence)
+  registerMcpHandlers();
+
+  // Register git handlers (status, stage, commit, push, pull, branches, watcher)
+  registerGitHandlers();
 }
 
 export function cleanupHandlers(): void {
+  cleanupGitHandlers();
+  cleanupMcpHandlers();
   cleanupAgentHandlers();
   cleanupPtyHandlers();
   sqliteStore?.close();

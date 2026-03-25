@@ -1,4 +1,5 @@
 import type { ToolDefinition } from '@nexus-ide/shared';
+import { getMcpToolDefinitions } from '../mcp/mcp-tool-bridge';
 
 export const LIST_FILES_TOOL: ToolDefinition = {
   name: 'list_files',
@@ -80,3 +81,18 @@ export const EXECUTE_COMMAND_TOOL: ToolDefinition = {
     required: ['command'],
   },
 };
+
+const BUILT_IN_TOOLS: ToolDefinition[] = [
+  LIST_FILES_TOOL,
+  READ_FILE_TOOL,
+  WRITE_FILE_TOOL,
+  READ_TERMINAL_TOOL,
+  EXECUTE_COMMAND_TOOL,
+];
+
+/**
+ * Get all tool definitions: built-in tools + MCP tools from running servers.
+ */
+export function getAllToolDefinitions(): ToolDefinition[] {
+  return [...BUILT_IN_TOOLS, ...getMcpToolDefinitions()];
+}

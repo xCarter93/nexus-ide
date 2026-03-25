@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'fs/promises';
 import { resolve, normalize } from 'path';
 import type { WebContents } from 'electron';
+import { isMcpTool, executeMcpTool } from '../mcp/mcp-tool-bridge';
 
 export interface ToolContext {
   projectRoots: Map<string, string>; // nodeId -> rootPath
@@ -61,6 +62,11 @@ export async function executeToolCall(
   context: ToolContext,
   _webContents: WebContents,
 ): Promise<ToolExecutionResult> {
+  // Route MCP tool calls before checking built-in tools
+  if (isMcpTool(toolName)) {
+    return executeMcpTool(toolName, args);
+  }
+
   switch (toolName) {
     case 'list_files': {
       const relativePath = (args.path as string) ?? '.';
