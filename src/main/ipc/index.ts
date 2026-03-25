@@ -8,6 +8,7 @@ import { registerPtyHandlers, cleanupPtyHandlers } from './pty.handlers';
 import { registerAgentHandlers, cleanupAgentHandlers } from './agent.handlers';
 import { registerMcpHandlers, cleanupMcpHandlers } from './mcp.handlers';
 import { registerGitHandlers, cleanupGitHandlers } from './git.handlers';
+import { registerSearchHandlers, cleanupSearchHandlers } from './search.handlers';
 import { registerAdapter } from '../services/llm/provider-adapter';
 import { AnthropicAdapter } from '../services/llm/anthropic-adapter';
 import { OpenAIAdapter } from '../services/llm/openai-adapter';
@@ -41,9 +42,13 @@ export function registerAllHandlers(): void {
 
   // Register git handlers (status, stage, commit, push, pull, branches, watcher)
   registerGitHandlers();
+
+  // Register search handlers (ripgrep search, replace, cancel)
+  registerSearchHandlers();
 }
 
 export function cleanupHandlers(): void {
+  cleanupSearchHandlers();
   cleanupGitHandlers();
   cleanupMcpHandlers();
   cleanupAgentHandlers();

@@ -54,3 +54,10 @@ export type {
   McpServerInfo,
   McpToolInfo,
 } from './types/mcp';
+
+export type {
+  SearchOptions,
+  SearchMatch,
+  SearchResultGroup,
+  Replacement,
+} from './types/search';

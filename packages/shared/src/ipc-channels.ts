@@ -6,6 +6,7 @@ import type { FileEntry, FileStat, WatchEvent } from './types/filesystem';
 import type { AgentSessionMeta, AgentMessage, ModelInfo, StreamEvent } from './types/agent';
 import type { GitStatus, BranchInfo, CommitInfo, FileDiffContents } from './types/git';
 import type { McpServerConfig, McpServerInfo, McpServerStatus, McpToolInfo } from './types/mcp';
+import type { SearchOptions, SearchMatch, Replacement } from './types/search';
 
 // Request-response channels (renderer invokes, main handles)
 export interface IpcInvokeChannels {
@@ -61,6 +62,9 @@ export interface IpcInvokeChannels {
   'agent:submit-tool-result': { args: [sessionId: string, toolCallId: string, result: string]; return: void };
   'agent:get-command-allowlist': { args: []; return: string[] };
   'agent:set-command-allowlist': { args: [patterns: string[]]; return: void };
+  'agent:merge-worktree': { args: [sessionId: string]; return: void };
+  'agent:discard-worktree': { args: [sessionId: string]; return: void };
+  'agent:worktree-diff': { args: [sessionId: string]; return: { files: { path: string; original: string; modified: string; status: string }[] } };
 
   // Git operations
   'git:is-repo': { args: [projectPath: string]; return: boolean };
@@ -91,6 +95,11 @@ export interface IpcInvokeChannels {
   'mcp:save-config': { args: [config: McpServerConfig]; return: void };
   'mcp:remove-config': { args: [serverId: string]; return: void };
   'mcp:list-configs': { args: []; return: McpServerConfig[] };
+
+  // Search operations
+  'search:query': { args: [projectPaths: string[], query: string, options: SearchOptions]; return: SearchMatch[] };
+  'search:replace': { args: [replacements: Replacement[]]; return: { filesModified: number; replacementsApplied: number } };
+  'search:cancel': { args: []; return: void };
 }
 
 // Event channels (main pushes to renderer, unidirectional)
@@ -100,6 +109,8 @@ export interface IpcEventChannels {
   'shortcut:split-right': Record<string, never>;
   'shortcut:save-file': Record<string, never>;
   'shortcut:toggle-agent-sidebar': Record<string, never>;
+  'shortcut:focus-search': Record<string, never>;
+  'shortcut:focus-git': Record<string, never>;
 
   // PTY terminal events
   'pty:data': { sessionId: string; data: string };

@@ -36,6 +36,12 @@ function createWindow(): void {
       } else if (input.key === 'a' && input.shift) {
         mainWindow.webContents.send('shortcut:toggle-agent-sidebar', {});
         event.preventDefault();
+      } else if (input.key === 'f' && input.shift) {
+        mainWindow.webContents.send('shortcut:focus-search', {});
+        event.preventDefault();
+      } else if (input.key === 'g' && input.shift) {
+        mainWindow.webContents.send('shortcut:focus-git', {});
+        event.preventDefault();
       }
     }
   });

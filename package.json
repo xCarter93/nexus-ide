@@ -32,6 +32,7 @@
     "vitest": "^4.1.0"
   },
   "dependencies": {
+    "@vscode/ripgrep": "^1.15.9",
     "@anthropic-ai/sdk": "^0.80.0",
     "@fontsource-variable/oxanium": "^5.2.8",
     "@google/genai": "^1.46.0",
@@ -72,6 +73,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "@vscode/ripgrep",
       "electron",
       "esbuild"
     ]
