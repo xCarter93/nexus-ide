@@ -53,11 +53,11 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
     );
   }
 
-  // User messages: right-aligned with card background
+  // User messages: right-aligned with accent bubble
   if (message.role === 'user') {
     return (
-      <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-end px-2 py-1">
-        <div className="max-w-[85%] rounded-lg bg-card px-3 py-2">
+      <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-end px-2 py-1.5">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary/15 border border-primary/20 px-3.5 py-2">
           <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words">
             {content}
           </p>
@@ -68,8 +68,8 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
 
   // Assistant messages: left-aligned with markdown rendering
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-start px-2 py-1">
-      <div className={cn('max-w-[90%]', isStreaming && 'animate-pulse-subtle')}>
+    <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-start px-2 py-1.5">
+      <div className={cn('max-w-[90%] rounded-2xl rounded-bl-sm bg-muted/40 border border-border/50 px-3.5 py-2', isStreaming && 'animate-pulse-subtle')}>
         <Markdown
           content={content}
           className="text-[13px] leading-relaxed"
