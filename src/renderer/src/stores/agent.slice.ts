@@ -75,6 +75,11 @@ export interface AgentSlice {
 
   // Edit actions
   editAndResend: (sessionId: string, messageIndex: number, newText: string) => void;
+
+  // Plan mode actions
+  togglePlanMode: (sessionId: string) => void;
+  updatePlanStatus: (sessionId: string, status: 'pending' | 'approved' | 'rejected' | 'executing' | 'completed') => void;
+  setActivePlan: (sessionId: string, plan: { id: string; content: string; status: 'pending' }) => void;
 }
 
 export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set, get) => ({
@@ -104,6 +109,7 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
       createdAt: now,
       updatedAt: now,
       messageQueue: [],
+      planMode: false,
     };
     set((state) => ({
       agentSessions: { ...state.agentSessions, [sessionId]: session },
@@ -469,6 +475,56 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
             messages: [...kept, updatedMessage],
             previousAttempt: oldTail,
             status: 'idle' as const,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  // ── Plan mode actions ──────────────────────────────────────────────────
+
+  togglePlanMode: (sessionId) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            planMode: !session.planMode,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  updatePlanStatus: (sessionId, status) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session || !session.activePlan) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            activePlan: { ...session.activePlan, status },
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  setActivePlan: (sessionId, plan) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            activePlan: plan,
             updatedAt: Date.now(),
           },
         },

@@ -4,7 +4,7 @@
  * Actions: Clear conversation, Plan mode (toggle), Switch model, View context.
  * Positioned left of the input area in AgentInput.
  */
-import { MoreHorizontal, Trash2, ListChecks, Cpu, Link } from 'lucide-react';
+import { MoreHorizontal, Trash2, ListChecks, Cpu, Link, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@renderer/components/ui/button';
 import {
@@ -26,6 +26,7 @@ export function ChatActionsDropdown({ sessionId, onOpenModelPicker }: ChatAction
   const removeAgentSession = useAppStore((s) => s.removeAgentSession);
   const createAgentSession = useAppStore((s) => s.createAgentSession);
   const setSidebarActiveAgentId = useAppStore((s) => s.setSidebarActiveAgentId);
+  const togglePlanMode = useAppStore((s) => s.togglePlanMode);
 
   if (!session) return null;
 
@@ -38,8 +39,8 @@ export function ChatActionsDropdown({ sessionId, onOpenModelPicker }: ChatAction
   };
 
   const handlePlanMode = () => {
-    // Plan mode is a placeholder toggle for now (Plan 05 implements full behavior)
-    toast.info('Plan mode toggled (coming soon)');
+    togglePlanMode(sessionId);
+    toast.info(session.planMode ? 'Plan mode disabled' : 'Plan mode enabled');
   };
 
   const handleSwitchModel = () => {
@@ -75,6 +76,7 @@ export function ChatActionsDropdown({ sessionId, onOpenModelPicker }: ChatAction
         <DropdownMenuItem onClick={handlePlanMode} className="h-8 gap-2 text-xs">
           <ListChecks className="size-3.5" />
           Plan mode
+          {session.planMode && <Check className="ml-auto size-3.5 text-primary" />}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSwitchModel} className="h-8 gap-2 text-xs">

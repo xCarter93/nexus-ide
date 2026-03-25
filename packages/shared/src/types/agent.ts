@@ -96,6 +96,13 @@ export interface AgentSession {
   forkedFromSessionId?: string;
   forkedAtMessageIndex?: number;
   previousAttempt?: AgentMessage[]; // messages from before an edit, preserved for display
+  // Plan mode
+  planMode: boolean;
+  activePlan?: {
+    id: string;
+    content: string; // markdown plan text
+    status: 'pending' | 'approved' | 'rejected' | 'executing' | 'completed';
+  };
 }
 
 // Model info for model picker

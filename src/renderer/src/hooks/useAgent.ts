@@ -21,6 +21,26 @@ import type { Node, Edge } from '@xyflow/react';
 
 const agentControllers = new Map<string, AbortController>();
 
+// ── MCP tool refresh ─────────────────────────────────────────────────────────
+
+/**
+ * Fetch current MCP tool definitions from the main process.
+ * Returns ToolDefinition[] formatted for use in agent tool lists.
+ */
+export async function refreshToolDefinitions(): Promise<ToolDefinition[]> {
+  try {
+    const mcpTools = await window.nexus.invoke('mcp:get-tools');
+    return mcpTools.map((tool) => ({
+      name: `${tool.serverId}__${tool.name}`,
+      description: `[${tool.serverName}] ${tool.description ?? tool.name}`,
+      inputSchema: tool.inputSchema,
+    }));
+  } catch (err) {
+    console.warn('[useAgent] Failed to refresh MCP tool definitions:', err);
+    return [];
+  }
+}
+
 // ── Cancel stream ───────────────────────────────────────────────────────────
 
 export function cancelAgentStream(sessionId: string): void {
@@ -42,6 +62,14 @@ export function sendAgentMessage(sessionId: string, userInput: string, opts?: { 
   const store = useAppStore.getState();
   const session = store.agentSessions[sessionId];
   if (!session || !userInput.trim()) return;
+
+  // ── Plan mode: approved plan triggers execution ────────────────────────
+  if (session.activePlan?.status === 'approved') {
+    store.updatePlanStatus(sessionId, 'executing');
+    const planExecutionMessage = `Execute the approved plan. Here is the plan:\n\n${session.activePlan.content}`;
+    _sendRawMessage(sessionId, planExecutionMessage, { skipAppend: false, forceTools: true });
+    return;
+  }
 
   let allMessages: AgentMessage[];
 
@@ -75,6 +103,13 @@ export function sendAgentMessage(sessionId: string, userInput: string, opts?: { 
 
     allMessages = [...session.messages, userMessage];
   }
+
+  // ── Plan mode: generate plan instead of executing tools ────────────────
+  const isPlanModeActive = session.planMode && !session.activePlan;
+  const planModeSystemPrefix = isPlanModeActive
+    ? `IMPORTANT: You are in PLAN MODE. Instead of making changes directly, generate a structured plan as a numbered markdown list. Each step should describe what file to modify and what change to make. Format your response as:\n\n## Plan\n1. [Step description]\n2. [Step description]\n...\n\nDo NOT execute any tools. Only output the plan for user review.\n\n`
+    : '';
+
   const ipcMessages = allMessages.map((m) => ({
     role: m.role,
     content: m.content,
@@ -97,10 +132,11 @@ export function sendAgentMessage(sessionId: string, userInput: string, opts?: { 
         .map((e) => (e.source === agentNodeId ? e.target : e.source))
     : [];
 
-  const tools = buildToolsFromConnectedNodes(connectedNodeIds, nodes);
+  // In plan mode, disable tools so agent only generates text
+  const tools = isPlanModeActive ? [] : buildToolsFromConnectedNodes(connectedNodeIds, nodes);
   const connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
 
-  console.log('[useAgent] connected nodes:', connectedNodeIds, 'tools:', tools.map(t => t.name), 'contexts:', connectedNodeContexts);
+  console.log('[useAgent] connected nodes:', connectedNodeIds, 'tools:', tools.map(t => t.name), 'contexts:', connectedNodeContexts, 'planMode:', isPlanModeActive);
 
   // Transition to streaming
   store.transitionAgentStatus(sessionId, 'streaming');
@@ -110,6 +146,65 @@ export function sendAgentMessage(sessionId: string, userInput: string, opts?: { 
   agentControllers.set(sessionId, controller);
 
   // Send via IPC with connected node context for tool scoping
+  const systemPrompt = planModeSystemPrefix + session.systemPrompt;
+  window.nexus.invoke(
+    'agent:send-message',
+    sessionId,
+    ipcMessages,
+    session.providerId,
+    session.modelId,
+    systemPrompt,
+    tools,
+    connectedNodeContexts,
+  );
+}
+
+/**
+ * Internal helper for sending a raw message to the agent loop.
+ * Used by plan mode execution to bypass normal plan mode guards.
+ */
+function _sendRawMessage(
+  sessionId: string,
+  content: string,
+  opts: { skipAppend: boolean; forceTools: boolean },
+): void {
+  const store = useAppStore.getState();
+  const session = store.agentSessions[sessionId];
+  if (!session) return;
+
+  const userMessage: AgentMessage = {
+    id: nanoid(),
+    role: 'user',
+    content,
+    timestamp: Date.now(),
+  };
+  store.appendAgentMessage(sessionId, userMessage);
+
+  const allMessages = [...store.agentSessions[sessionId].messages];
+  const ipcMessages = allMessages.map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
+
+  const nodes = store.nodes as Node[];
+  const edges = store.edges as Edge[];
+  const agentNode = nodes.find(
+    (n) => n.type === 'agent' && String((n.data as Record<string, unknown>).sessionId ?? '') === sessionId,
+  );
+  const agentNodeId = agentNode?.id;
+  const connectedNodeIds = agentNodeId
+    ? edges
+        .filter((e) => e.source === agentNodeId || e.target === agentNodeId)
+        .map((e) => (e.source === agentNodeId ? e.target : e.source))
+    : [];
+
+  const tools = opts.forceTools ? buildToolsFromConnectedNodes(connectedNodeIds, nodes) : [];
+  const connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
+
+  store.transitionAgentStatus(sessionId, 'streaming');
+  const controller = new AbortController();
+  agentControllers.set(sessionId, controller);
+
   window.nexus.invoke(
     'agent:send-message',
     sessionId,
@@ -187,6 +282,20 @@ export function useAgentStream(sessionId: string): void {
               const lastMsg = finalSession.messages[finalSession.messages.length - 1];
               if (lastMsg.role === 'assistant') {
                 window.nexus.invoke('agent:save-message', sessionId, lastMsg);
+              }
+
+              // Plan mode: capture assistant response as plan for approval
+              if (finalSession.planMode && !finalSession.activePlan && lastMsg.role === 'assistant') {
+                store().setActivePlan(sessionId, {
+                  id: nanoid(),
+                  content: lastMsg.content,
+                  status: 'pending',
+                });
+              }
+
+              // Plan mode: mark plan as completed after execution finishes
+              if (finalSession.activePlan?.status === 'executing') {
+                store().updatePlanStatus(sessionId, 'completed');
               }
             }
 
@@ -535,4 +644,31 @@ export function editAndResendMessage(
   store.editAndResend(sessionId, messageIndex, newText);
   // Re-send -- message already in store from editAndResend, skip appending
   sendAgentMessage(sessionId, newText, { skipAppend: true });
+}
+
+// ── Plan mode helpers ────────────────────────────────────────────────────
+
+/**
+ * Execute an approved plan by sending the plan content to the agent with tools enabled.
+ * Called from PlanModeCard when user clicks "Approve Plan".
+ */
+export function executePlan(sessionId: string): void {
+  const store = useAppStore.getState();
+  const session = store.agentSessions[sessionId];
+  if (!session || !session.activePlan) return;
+
+  store.updatePlanStatus(sessionId, 'approved');
+
+  // Small delay to let status update propagate, then trigger execution
+  setTimeout(() => {
+    const updated = useAppStore.getState().agentSessions[sessionId];
+    if (updated?.activePlan?.status === 'approved') {
+      store.updatePlanStatus(sessionId, 'executing');
+      const planContent = updated.activePlan.content;
+      _sendRawMessage(sessionId, `Execute the approved plan. Here is the plan:\n\n${planContent}`, {
+        skipAppend: false,
+        forceTools: true,
+      });
+    }
+  }, 0);
 }

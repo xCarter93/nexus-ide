@@ -17,9 +17,10 @@
  * - Accessibility: role="log", aria-live="polite"
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowDown, Eye, EyeOff, FileCode, Pencil } from 'lucide-react';
+import { ArrowDown, Eye, EyeOff, FileCode, Pencil, ListChecks } from 'lucide-react';
 import { ScrollArea } from '@renderer/components/ui/scroll-area';
 import { Button } from '@renderer/components/ui/button';
+import { Badge } from '@renderer/components/ui/badge';
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -34,6 +35,7 @@ import { AgentSystemPrompt } from '@renderer/components/agent/AgentSystemPrompt'
 import { CommandApproval } from '@renderer/components/agent/CommandApproval';
 import { MessageEdit } from '@renderer/components/agent/MessageEdit';
 import { ChatFork } from '@renderer/components/agent/ChatFork';
+import { PlanModeCard } from '@renderer/components/agent/PlanModeCard';
 import { cn } from '@renderer/lib/utils';
 
 interface AgentChatProps {
@@ -60,6 +62,8 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
   const pendingToolCalls = session?.pendingToolCalls ?? [];
   const pendingDiffs = session?.pendingDiffs ?? [];
   const previousAttempt = session?.previousAttempt;
+  const activePlan = session?.activePlan;
+  const planMode = session?.planMode ?? false;
   const isWorking = status === 'streaming' || status === 'tool_executing';
 
   // Lazy-load messages from SQLite if session was hydrated without them
@@ -124,9 +128,17 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
 
   return (
     <div className={cn('flex h-full flex-col', compact && 'gap-0')}>
-      {/* System prompt editor */}
+      {/* System prompt editor + plan mode indicator */}
       <div className="border-b border-border/30">
-        <AgentSystemPrompt sessionId={sessionId} />
+        <div className="flex items-center justify-between">
+          <AgentSystemPrompt sessionId={sessionId} />
+          {planMode && (
+            <Badge variant="outline" className="mr-2 gap-1 text-[10px] shrink-0">
+              <ListChecks className="size-2.5" />
+              Plan Mode
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* System message toggle */}
@@ -280,6 +292,11 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                 isStreaming
                 streamingContent={streamingContent}
               />
+            )}
+
+            {/* Plan mode card -- shown when session has an active plan */}
+            {activePlan && (
+              <PlanModeCard sessionId={sessionId} plan={activePlan} />
             )}
 
             {/* Working indicator -- shown when agent is processing but no text yet */}
