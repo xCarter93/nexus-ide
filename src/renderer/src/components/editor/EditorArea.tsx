@@ -10,6 +10,8 @@ import {
 import { SplitGroup } from './SplitGroup';
 import { UnsavedDialog } from './UnsavedDialog';
 import { DiffReview } from '@renderer/components/agent/DiffReview';
+import { GitDiffViewer } from '@renderer/components/git/GitDiffViewer';
+import { ConflictResolver } from '@renderer/components/git/ConflictResolver';
 
 interface EditorAreaProps {
   projectId: string;
@@ -25,6 +27,12 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
   // Active diff tabs with their diff data
   const activeDiffTabs = useAppStore((s) => s.activeDiffTabs);
   const agentSessions = useAppStore((s) => s.agentSessions);
+
+  // Git diff/conflict tab state
+  const gitDiffTab = useAppStore((s) => s.activeDiffTab);
+  const gitConflictTab = useAppStore((s) => s.activeConflictTab);
+  const closeGitDiffTab = useAppStore((s) => s.closeGitDiffTab);
+  const closeGitConflictTab = useAppStore((s) => s.closeGitConflictTab);
 
   // Resolve diff data for active diff tabs
   const resolvedDiffs = activeDiffTabs
@@ -93,6 +101,7 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
 
   // If there are active diff tabs, render the first diff as a full-panel view
   // (Diffs open as dedicated tabs per UI-SPEC, taking over the editor surface)
+  // Agent diffs take priority over git diffs (agent diffs require approval)
   if (resolvedDiffs.length > 0) {
     const activeDiff = resolvedDiffs[0];
     return (
@@ -102,6 +111,45 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
             key={activeDiff.diff.id}
             sessionId={activeDiff.sessionId}
             diff={activeDiff.diff}
+          />
+        </div>
+        {unsavedDialog}
+      </>
+    );
+  }
+
+  // Git conflict resolver takes priority over git diff viewer
+  if (gitConflictTab) {
+    return (
+      <>
+        <div className="h-full">
+          <ConflictResolver
+            key={gitConflictTab.filePath}
+            filePath={gitConflictTab.filePath}
+            projectPath={gitConflictTab.projectPath}
+            content={gitConflictTab.content}
+            onResolved={() => {
+              closeGitConflictTab();
+              // Refresh git status after resolution
+              useAppStore.getState().refreshGitStatus(gitConflictTab.projectPath);
+            }}
+            onClose={closeGitConflictTab}
+          />
+        </div>
+        {unsavedDialog}
+      </>
+    );
+  }
+
+  // Git diff viewer (preview tab -- replaced by next click)
+  if (gitDiffTab) {
+    return (
+      <>
+        <div className="h-full">
+          <GitDiffViewer
+            key={gitDiffTab.filePath}
+            diffTab={gitDiffTab}
+            onClose={closeGitDiffTab}
           />
         </div>
         {unsavedDialog}
