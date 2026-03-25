@@ -67,6 +67,7 @@ export interface IpcEventChannels {
   'fs:changed': { projectId: string; events: WatchEvent[] };
   'shortcut:split-right': Record<string, never>;
   'shortcut:save-file': Record<string, never>;
+  'shortcut:toggle-agent-sidebar': Record<string, never>;
 
   // PTY terminal events
   'pty:data': { sessionId: string; data: string };

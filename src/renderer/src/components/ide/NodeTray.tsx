@@ -1,5 +1,5 @@
 import { type FC, useCallback, useMemo } from 'react';
-import { FileCode, Plus, Terminal } from 'lucide-react';
+import { Bot, FileCode, Plus, Terminal } from 'lucide-react';
 import * as monaco from 'monaco-editor';
 import { Button } from '@renderer/components/ui/button';
 import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip';
@@ -41,8 +41,22 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
     }
   }, []);
 
+  const agentSessions = useAppStore((s) => s.agentSessions);
+  const agentSessionCount = useMemo(
+    () => Object.values(agentSessions).filter((a) => a.projectId === projectId).length,
+    [agentSessions, projectId],
+  );
+  const streamingCount = useMemo(
+    () => Object.values(agentSessions).filter((a) => a.projectId === projectId && a.status === 'streaming').length,
+    [agentSessions, projectId],
+  );
+
   const handleTerminalChipClick = useCallback(() => {
     useAppStore.getState().setTerminalPanelVisible(true);
+  }, []);
+
+  const handleAgentChipClick = useCallback(() => {
+    useAppStore.getState().setAgentSidebarVisible(true);
   }, []);
 
   const handlePlusClick = useCallback(() => {
@@ -85,6 +99,22 @@ export const NodeTray: FC<NodeTrayProps> = ({ projectId }) => {
             <span>Terminal: {terminalSessionCount} session{terminalSessionCount !== 1 ? 's' : ''}</span>
             {activeTerminalTitle && (
               <span className="text-muted-foreground">&mdash; {activeTerminalTitle}</span>
+            )}
+          </Button>
+        )}
+
+        {/* Agent chip -- visible when agent sessions exist */}
+        {agentSessionCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleAgentChipClick}
+            className="h-7 px-2 gap-1.5 text-ide-label"
+          >
+            <Bot className="h-3.5 w-3.5 text-[oklch(0.65_0.17_300)]" />
+            <span>Agent: {agentSessionCount} session{agentSessionCount !== 1 ? 's' : ''}</span>
+            {streamingCount > 0 && (
+              <span className="text-[oklch(0.75_0.15_160)]">({streamingCount} active)</span>
             )}
           </Button>
         )}

@@ -33,6 +33,9 @@ function createWindow(): void {
       } else if (input.key === 's') {
         mainWindow.webContents.send('shortcut:save-file', {});
         event.preventDefault();
+      } else if (input.key === 'a' && input.shift) {
+        mainWindow.webContents.send('shortcut:toggle-agent-sidebar', {});
+        event.preventDefault();
       }
     }
   });
