@@ -84,23 +84,25 @@ export async function runAgentLoop(params: {
     const toolCalls: AccumulatedToolCall[] = [];
     const argAccumulators = new Map<string, string>();
     let assistantText = '';
+    let hasToolCalls = false;
 
     await adapter.stream(
       { ...request, messages },
       apiKey,
       (event) => {
-        // Forward event to renderer
-        onEvent(event);
-
-        // Accumulate tool calls and text
+        // Accumulate tool calls and text locally
         switch (event.type) {
           case 'text_delta':
             assistantText += event.text;
+            // Only forward text_delta — tool events are handled below
+            onEvent(event);
             break;
 
           case 'tool_call_start':
+            hasToolCalls = true;
             toolCalls.push({ id: event.id, name: event.name, args: '' });
             argAccumulators.set(event.id, '');
+            // Don't forward to renderer — we'll send a consolidated status
             break;
 
           case 'tool_call_delta': {
@@ -116,14 +118,41 @@ export async function runAgentLoop(params: {
             argAccumulators.delete(event.id);
             break;
           }
+
+          case 'message_end':
+            // Only forward message_end if this is a final response (no tool calls)
+            // For intermediate iterations, we suppress it to avoid empty bubbles
+            if (!hasToolCalls) {
+              onEvent(event);
+            }
+            break;
+
+          case 'error':
+            onEvent(event);
+            break;
         }
       },
       signal,
     );
 
-    // No tool calls -- LLM is done
+    // No tool calls -- LLM is done (message_end already forwarded)
     if (toolCalls.length === 0) {
       return;
+    }
+
+    // Send a consolidated tool-use status to renderer instead of individual events
+    const toolNames = toolCalls.map((tc) => tc.name);
+    onEvent({
+      type: 'text_delta',
+      text: '', // Empty — we use the status event below instead
+    });
+    // Send status update so renderer shows "Using tools..."
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('agent:status', {
+        sessionId,
+        status: 'tool_executing',
+        tools: toolNames,
+      });
     }
 
     // Append the assistant's message with tool_use blocks to conversation

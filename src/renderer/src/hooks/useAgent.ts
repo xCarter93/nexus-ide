@@ -208,9 +208,20 @@ export function useAgentStream(sessionId: string): void {
       store().transitionAgentStatus(sessionId, 'awaiting_approval');
     });
 
+    // Agent status updates (tool execution, etc.)
+    const unsubStatus = window.nexus.on('agent:status', (payload) => {
+      if (payload.sessionId !== sessionId) return;
+      store().transitionAgentStatus(
+        sessionId,
+        payload.status as import('@nexus-ide/shared').AgentStatus,
+        payload.error ? { error: payload.error } : undefined,
+      );
+    });
+
     return () => {
       unsubStream();
       unsubToolRequest();
+      unsubStatus();
     };
   }, [sessionId]);
 }

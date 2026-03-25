@@ -147,6 +147,22 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
     set((state) => {
       const session = state.agentSessions[sessionId];
       if (!session) return {};
+
+      // Don't create empty assistant messages (e.g. tool-only responses)
+      if (!session.streamingContent.trim()) {
+        return {
+          agentSessions: {
+            ...state.agentSessions,
+            [sessionId]: {
+              ...session,
+              streamingContent: '',
+              isStreaming: false,
+              updatedAt: Date.now(),
+            },
+          },
+        };
+      }
+
       const assistantMessage: AgentMessage = {
         id: nanoid(),
         role: 'assistant',
