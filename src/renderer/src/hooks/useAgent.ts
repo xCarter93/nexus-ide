@@ -61,11 +61,27 @@ export function sendAgentMessage(sessionId: string, userInput: string): void {
     content: m.content,
   }));
 
-  // Build tools and context from connected nodes
+  // Derive connected nodes from canvas edges (session.connectedNodes is not auto-populated)
   const nodes = store.nodes as Node[];
-  const edges = store.edges;
-  const tools = buildToolsFromConnectedNodes(session.connectedNodes, nodes);
-  const connectedNodeContexts = buildConnectedNodeContexts(session.connectedNodes, nodes, edges);
+  const edges = store.edges as Edge[];
+
+  // Find the agent's canvas node by matching sessionId in node data
+  const agentNode = nodes.find(
+    (n) => n.type === 'agent' && String((n.data as Record<string, unknown>).sessionId ?? '') === sessionId,
+  );
+  const agentNodeId = agentNode?.id;
+
+  // Get IDs of nodes connected to this agent via edges (either direction)
+  const connectedNodeIds = agentNodeId
+    ? edges
+        .filter((e) => e.source === agentNodeId || e.target === agentNodeId)
+        .map((e) => (e.source === agentNodeId ? e.target : e.source))
+    : [];
+
+  const tools = buildToolsFromConnectedNodes(connectedNodeIds, nodes);
+  const connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
+
+  console.log('[useAgent] connected nodes:', connectedNodeIds, 'tools:', tools.map(t => t.name), 'contexts:', connectedNodeContexts);
 
   // Transition to streaming
   store.transitionAgentStatus(sessionId, 'streaming');
