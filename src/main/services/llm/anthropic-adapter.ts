@@ -1,0 +1,122 @@
+import Anthropic from '@anthropic-ai/sdk';
+import type { ChatRequest, StreamEvent, ModelInfo, ChatMessage } from '@nexus-ide/shared';
+import type { ProviderAdapter } from './types';
+import { getModelsForProvider } from './model-registry';
+
+/**
+ * Map our normalized ChatMessage[] to Anthropic's message format.
+ * - 'tool_result' role becomes a user message with tool_result content block
+ * - 'system' messages are stripped (handled via system param)
+ */
+function toAnthropicMessages(
+  messages: ChatMessage[],
+): Anthropic.MessageParam[] {
+  return messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => {
+      if (m.role === 'tool_result') {
+        return {
+          role: 'user' as const,
+          content: [
+            {
+              type: 'tool_result' as const,
+              tool_use_id: m.toolCallId!,
+              content: m.content,
+            },
+          ],
+        };
+      }
+      return {
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      };
+    });
+}
+
+export class AnthropicAdapter implements ProviderAdapter {
+  readonly providerId = 'anthropic';
+
+  models(): ModelInfo[] {
+    return getModelsForProvider('anthropic');
+  }
+
+  async stream(
+    request: ChatRequest,
+    apiKey: string,
+    onEvent: (event: StreamEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const client = new Anthropic({ apiKey });
+
+    const tools = request.tools?.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: t.inputSchema as Anthropic.Tool.InputSchema,
+    }));
+
+    try {
+      const stream = client.messages.stream(
+        {
+          model: request.model,
+          max_tokens: request.maxTokens ?? 4096,
+          system: request.systemPrompt,
+          messages: toAnthropicMessages(request.messages),
+          ...(tools && tools.length > 0 ? { tools } : {}),
+        },
+        { signal },
+      );
+
+      stream
+        .on('text', (text) => {
+          onEvent({ type: 'text_delta', text });
+        })
+        .on('contentBlock', (block) => {
+          if (block.type === 'tool_use') {
+            onEvent({
+              type: 'tool_call_start',
+              id: block.id,
+              name: block.name,
+            });
+            onEvent({
+              type: 'tool_call_delta',
+              id: block.id,
+              args: JSON.stringify(block.input),
+            });
+            onEvent({ type: 'tool_call_end', id: block.id });
+          }
+        })
+        .on('finalMessage', (msg) => {
+          onEvent({
+            type: 'message_end',
+            usage: {
+              inputTokens: msg.usage.input_tokens,
+              outputTokens: msg.usage.output_tokens,
+            },
+          });
+        });
+
+      await stream.finalMessage();
+    } catch (err: unknown) {
+      const error = err as Error & { status?: number };
+      onEvent({
+        type: 'error',
+        message: error.message,
+        retryable: error.status === 429 || error.status === 529,
+      });
+    }
+  }
+
+  async testConnection(apiKey: string): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const client = new Anthropic({ apiKey });
+      await client.messages.create({
+        model: 'claude-3-5-haiku-20241022',
+        max_tokens: 1,
+        messages: [{ role: 'user', content: 'hi' }],
+      });
+      return { ok: true };
+    } catch (e: unknown) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+}
