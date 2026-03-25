@@ -5,6 +5,7 @@ import { SidebarTabs } from './SidebarTabs';
 import { FileTree, type FileTreeHandle } from '@renderer/components/project/FileTree';
 import { ProjectToolbar } from '@renderer/components/project/ProjectToolbar';
 import { GitPanel } from '@renderer/components/git/GitPanel';
+import { SearchPanel } from '@renderer/components/search/SearchPanel';
 import { useAppStore } from '@renderer/stores';
 import { detectLanguage } from '@renderer/lib/language-detect';
 
@@ -92,10 +93,10 @@ export const IDESidebar: FC<IDESidebarProps> = ({ projectId }) => {
 
       {/* Search tab */}
       <div
-        className="flex-1 flex flex-col overflow-hidden items-center justify-center"
+        className="flex-1 flex flex-col overflow-hidden"
         style={{ display: activeSidebarTab === 'search' ? 'flex' : 'none' }}
       >
-        <span className="text-ide-body text-muted-foreground">Search coming soon</span>
+        <SearchPanel projectId={projectId} />
       </div>
     </div>
   );

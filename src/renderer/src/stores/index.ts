@@ -8,8 +8,9 @@ import { createAgentSlice, type AgentSlice } from './agent.slice';
 import { createSettingsSlice, type SettingsSlice } from './settings.slice';
 import { createProjectSlice, type ProjectSlice } from './project.slice';
 import { createGitSlice, type GitSlice } from './git.slice';
+import { createSearchSlice, type SearchSlice } from './search.slice';
 
-export type AppStore = CanvasSlice & EditorSlice & TerminalSlice & AgentSlice & SettingsSlice & ProjectSlice & GitSlice;
+export type AppStore = CanvasSlice & EditorSlice & TerminalSlice & AgentSlice & SettingsSlice & ProjectSlice & GitSlice & SearchSlice;
 
 export const useAppStore = create<AppStore>()(
   persist(
@@ -21,6 +22,7 @@ export const useAppStore = create<AppStore>()(
       ...createSettingsSlice(...a),
       ...createProjectSlice(...a),
       ...createGitSlice(...a),
+      ...createSearchSlice(...a),
     }),
     {
       name: 'nexus-app-store',
