@@ -11,12 +11,20 @@
  * - "Scroll to bottom" button when not at bottom
  * - Empty state when no messages
  * - Subscribes to IPC stream events via useAgentStream
+ * - Edit pencil on user messages (hover) -- replaces bubble with MessageEdit
+ * - Fork button on assistant messages (hover) -- creates new session branch
+ * - Previous attempt collapsible section after edited messages
  * - Accessibility: role="log", aria-live="polite"
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowDown, Eye, EyeOff, FileCode } from 'lucide-react';
+import { ArrowDown, Eye, EyeOff, FileCode, Pencil } from 'lucide-react';
 import { ScrollArea } from '@renderer/components/ui/scroll-area';
 import { Button } from '@renderer/components/ui/button';
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from '@renderer/components/ui/collapsible';
 import { useAppStore } from '@renderer/stores';
 import { useAgentStream, loadSessionMessages } from '@renderer/hooks/useAgent';
 import { AgentMessage } from '@renderer/components/agent/AgentMessage';
@@ -24,6 +32,8 @@ import { AgentToolCall } from '@renderer/components/agent/AgentToolCall';
 import { AgentInput } from '@renderer/components/agent/AgentInput';
 import { AgentSystemPrompt } from '@renderer/components/agent/AgentSystemPrompt';
 import { CommandApproval } from '@renderer/components/agent/CommandApproval';
+import { MessageEdit } from '@renderer/components/agent/MessageEdit';
+import { ChatFork } from '@renderer/components/agent/ChatFork';
 import { cn } from '@renderer/lib/utils';
 
 interface AgentChatProps {
@@ -39,6 +49,7 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
 
   const [showSystemMessages, setShowSystemMessages] = useState(false);
   const [isAtBottom, setIsAtBottom] = useState(true);
+  const [editingMessageIndex, setEditingMessageIndex] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -48,6 +59,7 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
   const status = session?.status ?? 'idle';
   const pendingToolCalls = session?.pendingToolCalls ?? [];
   const pendingDiffs = session?.pendingDiffs ?? [];
+  const previousAttempt = session?.previousAttempt;
   const isWorking = status === 'streaming' || status === 'tool_executing';
 
   // Lazy-load messages from SQLite if session was hydrated without them
@@ -150,7 +162,61 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
           >
             {visibleMessages.map((message, index) => (
               <div key={message.id}>
-                <AgentMessage message={message} />
+                {/* User message with edit pencil on hover */}
+                {message.role === 'user' && editingMessageIndex === index ? (
+                  <div className="px-2 py-1.5 flex justify-end">
+                    <div className="max-w-[85%]">
+                      <MessageEdit
+                        sessionId={sessionId}
+                        messageIndex={index}
+                        originalText={message.content}
+                        onCancel={() => setEditingMessageIndex(null)}
+                      />
+                    </div>
+                  </div>
+                ) : message.role === 'user' ? (
+                  <div className="group relative">
+                    <AgentMessage message={message} />
+                    {/* Edit pencil -- visible on hover */}
+                    <button
+                      onClick={() => setEditingMessageIndex(index)}
+                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
+                      aria-label="Edit message"
+                    >
+                      <Pencil className="size-3" />
+                    </button>
+                  </div>
+                ) : message.role === 'assistant' ? (
+                  <div className="group relative">
+                    <AgentMessage message={message} />
+                    {/* Fork button -- visible on hover */}
+                    <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                      <ChatFork sessionId={sessionId} messageIndex={index} />
+                    </div>
+                  </div>
+                ) : (
+                  <AgentMessage message={message} />
+                )}
+
+                {/* Previous attempt section -- shown after the last message if session has previousAttempt */}
+                {previousAttempt &&
+                  previousAttempt.length > 0 &&
+                  index === visibleMessages.length - 1 && (
+                    <div className="px-2 py-1">
+                      <Collapsible>
+                        <CollapsibleTrigger className="flex items-center gap-1.5 text-[11px] text-ide-label text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1">
+                          <span>Previous attempt ({previousAttempt.length} messages)</span>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <div className="flex flex-col gap-1 mt-1 opacity-60">
+                            {previousAttempt.map((msg) => (
+                              <AgentMessage key={msg.id} message={msg} />
+                            ))}
+                          </div>
+                        </CollapsibleContent>
+                      </Collapsible>
+                    </div>
+                  )}
 
                 {/* Render tool calls that belong after this message */}
                 {message.role === 'assistant' &&
@@ -216,7 +282,7 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
               />
             )}
 
-            {/* Working indicator — shown when agent is processing but no text yet */}
+            {/* Working indicator -- shown when agent is processing but no text yet */}
             {isWorking && !streamingContent && (
               <div className="flex items-center gap-2 px-3 py-2">
                 <div className="flex gap-1">
