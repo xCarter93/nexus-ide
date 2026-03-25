@@ -9,6 +9,7 @@ import {
 } from '@renderer/components/ui/resizable';
 import { SplitGroup } from './SplitGroup';
 import { UnsavedDialog } from './UnsavedDialog';
+import { DiffReview } from '@renderer/components/agent/DiffReview';
 
 interface EditorAreaProps {
   projectId: string;
@@ -20,6 +21,19 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
   const pendingTab = useAppStore((s) =>
     s.pendingCloseTabId ? s.tabs[s.pendingCloseTabId] ?? null : null
   );
+
+  // Active diff tabs with their diff data
+  const activeDiffTabs = useAppStore((s) => s.activeDiffTabs);
+  const agentSessions = useAppStore((s) => s.agentSessions);
+
+  // Resolve diff data for active diff tabs
+  const resolvedDiffs = activeDiffTabs
+    .map((dt) => {
+      const session = agentSessions[dt.sessionId];
+      const diff = session?.pendingDiffs.find((d) => d.id === dt.diffId);
+      return diff ? { sessionId: dt.sessionId, diff } : null;
+    })
+    .filter((d): d is NonNullable<typeof d> => d !== null);
 
   const handleSave = useCallback(async () => {
     if (!pendingTab) return;
@@ -76,6 +90,24 @@ export const EditorArea: FC<EditorAreaProps> = ({ projectId }) => {
       onCancel={handleCancel}
     />
   );
+
+  // If there are active diff tabs, render the first diff as a full-panel view
+  // (Diffs open as dedicated tabs per UI-SPEC, taking over the editor surface)
+  if (resolvedDiffs.length > 0) {
+    const activeDiff = resolvedDiffs[0];
+    return (
+      <>
+        <div className="h-full">
+          <DiffReview
+            key={activeDiff.diff.id}
+            sessionId={activeDiff.sessionId}
+            diff={activeDiff.diff}
+          />
+        </div>
+        {unsavedDialog}
+      </>
+    );
+  }
 
   // Empty state
   if (splitGroups.length === 0) {

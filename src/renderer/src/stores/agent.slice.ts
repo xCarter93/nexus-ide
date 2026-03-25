@@ -14,6 +14,7 @@ export interface AgentSlice {
   agentSessions: Record<string, AgentSession>;
   sidebarActiveAgentId: string | null;
   agentSidebarVisible: boolean;
+  activeDiffTabs: { sessionId: string; diffId: string }[];
 
   // Actions
   createAgentSession: (config: {
@@ -49,6 +50,8 @@ export interface AgentSlice {
     diffId: string,
     update: Partial<PendingDiff>
   ) => void;
+  openDiffTab: (sessionId: string, diffId: string) => void;
+  closeDiffTab: (diffId: string) => void;
   updateConnectedNodes: (sessionId: string, nodeIds: string[]) => void;
   updateAgentTitle: (sessionId: string, title: string) => void;
   updateAgentModel: (
@@ -66,6 +69,7 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
   agentSessions: {},
   sidebarActiveAgentId: null,
   agentSidebarVisible: false,
+  activeDiffTabs: [],
 
   createAgentSession: (config) => {
     const sessionId = nanoid();
@@ -249,6 +253,20 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
         },
       };
     }),
+
+  openDiffTab: (sessionId, diffId) =>
+    set((state) => {
+      // Avoid duplicates
+      if (state.activeDiffTabs.some((t) => t.diffId === diffId)) return {};
+      return {
+        activeDiffTabs: [...state.activeDiffTabs, { sessionId, diffId }],
+      };
+    }),
+
+  closeDiffTab: (diffId) =>
+    set((state) => ({
+      activeDiffTabs: state.activeDiffTabs.filter((t) => t.diffId !== diffId),
+    })),
 
   updateConnectedNodes: (sessionId, nodeIds) =>
     set((state) => {
