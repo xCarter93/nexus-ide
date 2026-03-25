@@ -42,7 +42,7 @@ const CanvasContextMenuComponent: FC<CanvasContextMenuProps> = ({ children }) =>
         const store = useAppStore.getState();
         const sessionId = store.createAgentSession({
           providerId: 'anthropic',
-          modelId: 'claude-sonnet-4-20250514',
+          modelId: 'claude-sonnet-4-6',
         });
         addNode('agent', position, { sessionId, label: 'Agent' });
         return;

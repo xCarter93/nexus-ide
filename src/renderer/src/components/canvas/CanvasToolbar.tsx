@@ -107,7 +107,7 @@ const CanvasToolbarComponent: FC = () => {
         const store = useAppStore.getState();
         const sessionId = store.createAgentSession({
           providerId: 'anthropic',
-          modelId: 'claude-sonnet-4-20250514',
+          modelId: 'claude-sonnet-4-6',
         });
         addNode('agent', offset, { sessionId, label: 'Agent' });
         return;

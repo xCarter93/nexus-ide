@@ -36,7 +36,7 @@ export const AgentSessionList: FC<AgentSessionListProps> = ({ projectId, onNeedS
         if (key) {
           const id = store.createAgentSession({
             providerId: 'anthropic',
-            modelId: 'claude-sonnet-4-20250514',
+            modelId: 'claude-sonnet-4-6',
             projectId,
           });
           store.setSidebarActiveAgentId(id);

@@ -22,7 +22,7 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
   // System messages are hidden by default -- parent controls visibility
   if (message.role === 'system') {
     return (
-      <div className="opacity-0 animate-in fade-in slide-in-from-bottom-1 duration-150 px-2 py-1">
+      <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 px-2 py-1">
         <div className="rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground italic">
           <span className="font-medium">System:</span> {content}
         </div>
@@ -33,7 +33,7 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
   // Tool result messages
   if (message.role === 'tool_result') {
     return (
-      <div className="opacity-0 animate-in fade-in slide-in-from-bottom-1 duration-150 px-2 py-1">
+      <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 px-2 py-1">
         <div className="rounded-md bg-muted/20 border border-border/50 px-3 py-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5 mb-1">
             <span className="font-medium text-[11px] uppercase tracking-wider">
@@ -56,7 +56,7 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
   // User messages: right-aligned with card background
   if (message.role === 'user') {
     return (
-      <div className="opacity-0 animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-end px-2 py-1">
+      <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-end px-2 py-1">
         <div className="max-w-[85%] rounded-lg bg-card px-3 py-2">
           <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words">
             {content}
@@ -68,7 +68,7 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
 
   // Assistant messages: left-aligned with markdown rendering
   return (
-    <div className="opacity-0 animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-start px-2 py-1">
+    <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 flex justify-start px-2 py-1">
       <div className={cn('max-w-[90%]', isStreaming && 'animate-pulse-subtle')}>
         <Markdown
           content={content}
