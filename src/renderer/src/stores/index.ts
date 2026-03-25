@@ -64,6 +64,8 @@ export const useSessions = () => useAppStore((s) => s.sessions);
 export const useTerminalPanelVisible = () => useAppStore((s) => s.terminalPanelVisible);
 export const useActiveTerminalSessionId = () => useAppStore((s) => s.activeSessionId);
 export const useAgentSessions = () => useAppStore((s) => s.agentSessions);
+export const useAgentSidebarVisible = () => useAppStore((s) => s.agentSidebarVisible);
+export const useSidebarActiveAgentId = () => useAppStore((s) => s.sidebarActiveAgentId);
 export const useSettings = () => useAppStore((s) => s.settings);
 export const useOnNodesChange = () => useAppStore((s) => s.onNodesChange);
 export const useOnEdgesChange = () => useAppStore((s) => s.onEdgesChange);

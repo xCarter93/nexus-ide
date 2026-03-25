@@ -1,64 +1,303 @@
 import { type StateCreator } from 'zustand';
+import { nanoid } from 'nanoid';
 import type { AppStore } from './index';
-
-export interface AgentMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: number;
-}
-
-export interface AgentSession {
-  id: string;
-  modelId: string;
-  messages: AgentMessage[];
-  isStreaming: boolean;
-}
+import type {
+  AgentSession,
+  AgentMessage,
+  AgentStatus,
+  PendingToolCall,
+  PendingDiff,
+} from '@nexus-ide/shared';
 
 export interface AgentSlice {
+  // State
   agentSessions: Record<string, AgentSession>;
-  activeAgentId: string | null;
+  sidebarActiveAgentId: string | null;
+  agentSidebarVisible: boolean;
 
-  addAgentSession: (session: AgentSession) => void;
+  // Actions
+  createAgentSession: (config: {
+    providerId: string;
+    modelId: string;
+    systemPrompt?: string;
+    nodeId?: string;
+    projectId?: string;
+  }) => string;
   removeAgentSession: (id: string) => void;
-  setActiveAgent: (id: string | null) => void;
-  appendMessage: (sessionId: string, message: AgentMessage) => void;
-  setStreaming: (sessionId: string, streaming: boolean) => void;
+  setAgentSidebarVisible: (visible: boolean) => void;
+  setSidebarActiveAgentId: (id: string | null) => void;
+  appendAgentMessage: (sessionId: string, message: AgentMessage) => void;
+  appendStreamingContent: (sessionId: string, text: string) => void;
+  finalizeStreamingMessage: (
+    sessionId: string,
+    usage?: { inputTokens: number; outputTokens: number }
+  ) => void;
+  transitionAgentStatus: (
+    sessionId: string,
+    to: AgentStatus,
+    meta?: { error?: string }
+  ) => void;
+  addPendingToolCall: (sessionId: string, toolCall: PendingToolCall) => void;
+  updatePendingToolCall: (
+    sessionId: string,
+    toolCallId: string,
+    update: Partial<PendingToolCall>
+  ) => void;
+  addPendingDiff: (sessionId: string, diff: PendingDiff) => void;
+  updatePendingDiff: (
+    sessionId: string,
+    diffId: string,
+    update: Partial<PendingDiff>
+  ) => void;
+  updateConnectedNodes: (sessionId: string, nodeIds: string[]) => void;
+  updateAgentTitle: (sessionId: string, title: string) => void;
+  updateAgentModel: (
+    sessionId: string,
+    providerId: string,
+    modelId: string
+  ) => void;
+  updateAgentSession: (
+    sessionId: string,
+    update: Partial<Pick<AgentSession, 'systemPrompt' | 'title' | 'projectId'>>
+  ) => void;
 }
 
 export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set) => ({
   agentSessions: {},
-  activeAgentId: null,
+  sidebarActiveAgentId: null,
+  agentSidebarVisible: false,
 
-  addAgentSession: (session) =>
+  createAgentSession: (config) => {
+    const sessionId = nanoid();
+    const now = Date.now();
+    const session: AgentSession = {
+      id: sessionId,
+      providerId: config.providerId,
+      modelId: config.modelId,
+      systemPrompt: config.systemPrompt ?? '',
+      messages: [],
+      isStreaming: false,
+      streamingContent: '',
+      pendingToolCalls: [],
+      pendingDiffs: [],
+      status: 'idle',
+      connectedNodes: [],
+      title: 'New Chat',
+      projectId: config.projectId,
+      canvasNodeId: config.nodeId,
+      createdAt: now,
+      updatedAt: now,
+    };
     set((state) => ({
-      agentSessions: { ...state.agentSessions, [session.id]: session },
-    })),
+      agentSessions: { ...state.agentSessions, [sessionId]: session },
+    }));
+    return sessionId;
+  },
+
   removeAgentSession: (id) =>
     set((state) => {
       const { [id]: _, ...rest } = state.agentSessions;
-      return { agentSessions: rest };
+      return {
+        agentSessions: rest,
+        sidebarActiveAgentId:
+          state.sidebarActiveAgentId === id ? null : state.sidebarActiveAgentId,
+      };
     }),
-  setActiveAgent: (id) => set({ activeAgentId: id }),
-  appendMessage: (sessionId, message) =>
+
+  setAgentSidebarVisible: (visible) => set({ agentSidebarVisible: visible }),
+
+  setSidebarActiveAgentId: (id) => set({ sidebarActiveAgentId: id }),
+
+  appendAgentMessage: (sessionId, message) =>
     set((state) => {
       const session = state.agentSessions[sessionId];
       if (!session) return {};
       return {
         agentSessions: {
           ...state.agentSessions,
-          [sessionId]: { ...session, messages: [...session.messages, message] },
+          [sessionId]: {
+            ...session,
+            messages: [...session.messages, message],
+            updatedAt: Date.now(),
+          },
         },
       };
     }),
-  setStreaming: (sessionId, streaming) =>
+
+  appendStreamingContent: (sessionId, text) =>
     set((state) => {
       const session = state.agentSessions[sessionId];
       if (!session) return {};
       return {
         agentSessions: {
           ...state.agentSessions,
-          [sessionId]: { ...session, isStreaming: streaming },
+          [sessionId]: {
+            ...session,
+            streamingContent: session.streamingContent + text,
+          },
+        },
+      };
+    }),
+
+  finalizeStreamingMessage: (sessionId, usage) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      const assistantMessage: AgentMessage = {
+        id: nanoid(),
+        role: 'assistant',
+        content: session.streamingContent,
+        tokenCount: usage?.outputTokens,
+        timestamp: Date.now(),
+      };
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            messages: [...session.messages, assistantMessage],
+            streamingContent: '',
+            isStreaming: false,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  transitionAgentStatus: (sessionId, to, meta) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            status: to,
+            isStreaming: to === 'streaming',
+            error: meta?.error ?? session.error,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  addPendingToolCall: (sessionId, toolCall) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            pendingToolCalls: [...session.pendingToolCalls, toolCall],
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  updatePendingToolCall: (sessionId, toolCallId, update) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            pendingToolCalls: session.pendingToolCalls.map((tc) =>
+              tc.id === toolCallId ? { ...tc, ...update } : tc
+            ),
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  addPendingDiff: (sessionId, diff) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            pendingDiffs: [...session.pendingDiffs, diff],
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  updatePendingDiff: (sessionId, diffId, update) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            pendingDiffs: session.pendingDiffs.map((d) =>
+              d.id === diffId ? { ...d, ...update } : d
+            ),
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  updateConnectedNodes: (sessionId, nodeIds) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            connectedNodes: nodeIds,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  updateAgentTitle: (sessionId, title) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: { ...session, title, updatedAt: Date.now() },
+        },
+      };
+    }),
+
+  updateAgentModel: (sessionId, providerId, modelId) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: { ...session, providerId, modelId, updatedAt: Date.now() },
+        },
+      };
+    }),
+
+  updateAgentSession: (sessionId, update) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: { ...session, ...update, updatedAt: Date.now() },
         },
       };
     }),
