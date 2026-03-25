@@ -3,6 +3,7 @@ import type { ChatRequest, StreamEvent } from '@nexus-ide/shared';
 import type { ProviderAdapter } from './types';
 import type { ToolContext } from './tool-executor';
 import { executeToolCall } from './tool-executor';
+import { getAllToolDefinitions } from './tool-definitions';
 import type { AgentSessionStore } from '../agent-session-store';
 
 const MAX_ITERATIONS = 10;
@@ -74,6 +75,15 @@ export async function runAgentLoop(params: {
 
   let iteration = 0;
   const messages = [...request.messages];
+
+  // Merge renderer-provided tools with server-side MCP tools (always current)
+  const serverTools = getAllToolDefinitions();
+  const rendererTools = request.tools ?? [];
+  const rendererToolNames = new Set(rendererTools.map((t) => t.name));
+  const mcpExtras = serverTools.filter((t) => !rendererToolNames.has(t.name));
+  const mergedTools = [...rendererTools, ...mcpExtras];
+  // Override request tools with merged set so adapter.stream uses them
+  request.tools = mergedTools;
 
   while (iteration < MAX_ITERATIONS) {
     if (signal.aborted) return;
@@ -185,12 +195,20 @@ export async function runAgentLoop(params: {
         parsedArgs = { _raw: tc.args };
       }
 
-      const execResult = await executeToolCall(
-        tc.name,
-        parsedArgs,
-        toolContext,
-        webContents,
-      );
+      let execResult;
+      try {
+        execResult = await executeToolCall(
+          tc.name,
+          parsedArgs,
+          toolContext,
+          webContents,
+        );
+      } catch (toolErr: unknown) {
+        // Gracefully handle tool execution failures (e.g. MCP server crashed)
+        // Return error to LLM so it can adjust, do NOT crash the loop
+        const errMsg = toolErr instanceof Error ? toolErr.message : String(toolErr);
+        execResult = { result: `Tool execution error (${tc.name}): ${errMsg}` };
+      }
 
       let toolResultContent: string;
 

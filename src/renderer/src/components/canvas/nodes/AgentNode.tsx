@@ -3,7 +3,6 @@ import { Bot, Minimize2, MoreHorizontal, Pencil, PanelRight, Trash2 } from 'luci
 import { memo, useState, useCallback, useRef, useEffect } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { AgentChat } from '@renderer/components/agent/AgentChat';
-import { AgentInput } from '@renderer/components/agent/AgentInput';
 import { AgentModelPicker } from '@renderer/components/agent/AgentModelPicker';
 import type { AgentStatus } from '@nexus-ide/shared';
 
@@ -21,19 +20,27 @@ const statusDotColor: Record<AgentStatus, string> = {
   queued: 'oklch(0.75 0.10 260)',
 };
 
-/** Status body text */
-function statusBodyText(status: AgentStatus, modelId: string, error?: string): string {
+/** Status body text with contextual details */
+function statusBodyText(
+  status: AgentStatus,
+  modelId: string,
+  error?: string,
+  toolName?: string,
+  queueLength?: number,
+): string {
   switch (status) {
     case 'idle':
       return modelId || 'No model selected';
     case 'streaming':
-      return 'Typing...';
+      return 'Thinking...';
     case 'tool_executing':
-      return 'Running tool...';
+      return toolName ? `Running ${toolName}...` : 'Running tool...';
     case 'awaiting_approval':
       return 'Approval needed';
     case 'error':
       return error ?? 'Error';
+    case 'queued':
+      return `Processing queue (${queueLength ?? 0} remaining)`;
     default:
       return modelId;
   }
@@ -54,6 +61,13 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
   const modelId = session?.modelId ?? '';
   const providerId = session?.providerId ?? 'anthropic';
   const error = session?.error;
+
+  // Derive active tool name from pending tool calls for status text
+  const pendingToolName = session?.pendingToolCalls?.find((tc) => tc.status === 'pending')?.name;
+  const queueLength = session?.messageQueue?.length ?? 0;
+
+  // Active state for pulsing border animation
+  const isActive = status === 'streaming' || status === 'tool_executing';
 
   const handleExpand = useCallback(() => {
     setExpanded(true);
@@ -146,6 +160,7 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
     return (
       <div
         className={`w-[600px] h-[500px] rounded-[var(--radius)] border border-border overflow-hidden flex flex-col ${selectedClass}`}
+        style={isActive ? { animation: 'agent-pulse 1.5s ease-out infinite' } : undefined}
       >
         {/* Header */}
         <div
@@ -235,6 +250,7 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
   return (
     <div
       className={`w-[200px] h-[80px] rounded-[var(--radius)] border border-border overflow-hidden flex flex-col ${selectedClass}`}
+      style={isActive ? { animation: 'agent-pulse 1.5s ease-out infinite' } : undefined}
     >
       {/* Header */}
       <div
@@ -258,7 +274,7 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
         onClick={handleExpand}
       >
         <span className="text-ide-label text-muted-foreground truncate">
-          {statusBodyText(status, modelId, error)}
+          {statusBodyText(status, modelId, error, pendingToolName, queueLength)}
         </span>
       </div>
 

@@ -4,13 +4,14 @@ import { Button } from '@renderer/components/ui/button';
 import { useAppStore } from '@renderer/stores';
 import type { AgentStatus } from '@nexus-ide/shared';
 
-const statusDotColor: Record<AgentStatus, string> = {
-  idle: 'oklch(0.723 0.014 214.4 / 40%)',
-  streaming: 'oklch(0.75 0.15 160)',
-  tool_executing: 'oklch(0.75 0.15 55)',
-  awaiting_approval: 'oklch(0.75 0.15 25)',
-  error: 'oklch(0.65 0.2 25)',
-  queued: 'oklch(0.75 0.10 260)',
+/** Sidebar status dot colors per UI-SPEC for parallel session monitoring */
+const statusDotColor: Record<AgentStatus, string | null> = {
+  idle: null, // No dot when idle
+  streaming: 'oklch(0.72 0.17 155)', // Green pulsing
+  tool_executing: 'oklch(0.72 0.17 155)', // Green pulsing
+  awaiting_approval: 'oklch(0.75 0.15 25)', // Orange
+  error: 'oklch(0.65 0.20 25)', // Red
+  queued: 'oklch(0.80 0.15 85)', // Yellow
 };
 
 interface AgentSessionListProps {
@@ -78,10 +79,14 @@ export const AgentSessionList: FC<AgentSessionListProps> = ({ projectId, onNeedS
             }`}
             onClick={() => setSidebarActiveAgentId(session.id)}
           >
-            <span
-              className={`h-2 w-2 rounded-full shrink-0 ${status === 'streaming' ? 'animate-pulse' : ''}`}
-              style={{ background: statusDotColor[status] }}
-            />
+            {statusDotColor[status] && (
+              <span
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  status === 'streaming' || status === 'tool_executing' ? 'animate-pulse' : ''
+                }`}
+                style={{ background: statusDotColor[status]! }}
+              />
+            )}
             <span className="truncate max-w-[100px]">{session.title}</span>
             <X
               className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-70 hover:opacity-100 transition-opacity"
