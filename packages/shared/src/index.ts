@@ -23,3 +23,17 @@ export type {
   WatchEvent,
   ProjectInfo,
 } from './types/filesystem';
+
+export type {
+  AgentStatus,
+  ChatMessage,
+  ToolDefinition,
+  ChatRequest,
+  StreamEvent,
+  AgentMessage,
+  PendingDiff,
+  PendingToolCall,
+  AgentSession,
+  ModelInfo,
+  AgentSessionMeta,
+} from './types/agent';

@@ -3,6 +3,7 @@
 // TypeScript enforces correctness at all three points.
 
 import type { FileEntry, FileStat, WatchEvent } from './types/filesystem';
+import type { AgentSessionMeta, AgentMessage, ModelInfo, StreamEvent } from './types/agent';
 
 // Request-response channels (renderer invokes, main handles)
 export interface IpcInvokeChannels {
@@ -44,6 +45,20 @@ export interface IpcInvokeChannels {
   };
   'pty:kill': { args: [sessionId: string]; return: void };
   'pty:pop-out': { args: [sessionId: string, title: string]; return: void };
+
+  // Agent operations
+  'agent:send-message': { args: [sessionId: string, messages: { role: string; content: string }[], providerId: string, modelId: string, systemPrompt: string, tools: { name: string; description: string; inputSchema: Record<string, unknown> }[]]; return: void };
+  'agent:cancel-stream': { args: [sessionId: string]; return: void };
+  'agent:test-provider': { args: [providerId: string, apiKey: string]; return: { ok: boolean; error?: string } };
+  'agent:list-models': { args: [providerId: string]; return: ModelInfo[] };
+  'agent:list-sessions': { args: []; return: AgentSessionMeta[] };
+  'agent:load-messages': { args: [sessionId: string]; return: AgentMessage[] };
+  'agent:save-session': { args: [session: AgentSessionMeta]; return: void };
+  'agent:save-message': { args: [sessionId: string, message: AgentMessage]; return: void };
+  'agent:delete-session': { args: [sessionId: string]; return: void };
+  'agent:submit-tool-result': { args: [sessionId: string, toolCallId: string, result: string]; return: void };
+  'agent:get-command-allowlist': { args: []; return: string[] };
+  'agent:set-command-allowlist': { args: [patterns: string[]]; return: void };
 }
 
 // Event channels (main pushes to renderer, unidirectional)
@@ -56,4 +71,9 @@ export interface IpcEventChannels {
   // PTY terminal events
   'pty:data': { sessionId: string; data: string };
   'pty:exit': { sessionId: string; exitCode: number };
+
+  // Agent events
+  'agent:stream': { sessionId: string; events: StreamEvent[] };
+  'agent:tool-request': { sessionId: string; toolCall: { id: string; name: string; args: Record<string, unknown> } };
+  'agent:status': { sessionId: string; status: string; error?: string };
 }
