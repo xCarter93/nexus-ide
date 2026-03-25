@@ -98,8 +98,11 @@ export function registerAgentHandlers(
       systemPrompt: string,
       tools: { name: string; description: string; inputSchema: Record<string, unknown> }[],
     ) => {
+      console.log('[agent] send-message:', { sessionId, providerId, modelId, msgCount: messages.length });
+
       const adapter = getAdapter(providerId);
       if (!adapter) {
+        console.error('[agent] No adapter for provider:', providerId);
         const sender = event.sender;
         sender.send('agent:stream', {
           sessionId,
@@ -112,15 +115,18 @@ export function registerAgentHandlers(
 
       const apiKey = _credentialStore.get(`api-key:${providerId}`);
       if (!apiKey) {
+        console.error('[agent] No API key for:', providerId);
         const sender = event.sender;
         sender.send('agent:stream', {
           sessionId,
           events: [
-            { type: 'error', message: `No API key configured for ${providerId}`, retryable: false },
+            { type: 'error', message: `No API key configured for ${providerId}. Please add your key in Agent Settings (gear icon).`, retryable: false },
           ],
         });
         return;
       }
+
+      console.log('[agent] API key found, starting stream...');
 
       // Cancel any existing stream for this session
       activeStreams.get(sessionId)?.abort();
@@ -143,11 +149,16 @@ export function registerAgentHandlers(
             tools,
           },
           apiKey,
-          (streamEvent) => batchedSend(sessionId, streamEvent, sender),
+          (streamEvent) => {
+            console.log('[agent] stream event:', streamEvent.type);
+            batchedSend(sessionId, streamEvent, sender);
+          },
           controller.signal,
         );
+        console.log('[agent] stream completed for:', sessionId);
       } catch (err: unknown) {
         const error = err as Error;
+        console.error('[agent] stream error:', error.message);
         batchedSend(
           sessionId,
           { type: 'error', message: error.message, retryable: false },

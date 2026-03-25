@@ -55,14 +55,21 @@ export class AnthropicAdapter implements ProviderAdapter {
     }));
 
     try {
+      console.log('[anthropic] starting stream:', { model: request.model, msgCount: request.messages.length });
+      const streamParams: Record<string, unknown> = {
+        model: request.model,
+        max_tokens: request.maxTokens ?? 4096,
+        messages: toAnthropicMessages(request.messages),
+      };
+      if (request.systemPrompt) {
+        streamParams.system = request.systemPrompt;
+      }
+      if (tools && tools.length > 0) {
+        streamParams.tools = tools;
+      }
+
       const stream = client.messages.stream(
-        {
-          model: request.model,
-          max_tokens: request.maxTokens ?? 4096,
-          system: request.systemPrompt,
-          messages: toAnthropicMessages(request.messages),
-          ...(tools && tools.length > 0 ? { tools } : {}),
-        },
+        streamParams as Parameters<typeof client.messages.stream>[0],
         { signal },
       );
 
@@ -86,6 +93,7 @@ export class AnthropicAdapter implements ProviderAdapter {
           }
         })
         .on('finalMessage', (msg) => {
+          console.log('[anthropic] finalMessage received');
           onEvent({
             type: 'message_end',
             usage: {
@@ -96,8 +104,10 @@ export class AnthropicAdapter implements ProviderAdapter {
         });
 
       await stream.finalMessage();
+      console.log('[anthropic] stream complete');
     } catch (err: unknown) {
       const error = err as Error & { status?: number };
+      console.error('[anthropic] stream error:', error.message, error.status);
       onEvent({
         type: 'error',
         message: error.message,
