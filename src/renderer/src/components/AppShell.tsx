@@ -9,6 +9,7 @@ import { IDELayout } from './ide/IDELayout';
 import { Toaster } from '@renderer/components/ui/sonner';
 import { FileFinder } from './editor/FileFinder';
 import { useEditorNodeSync } from '@renderer/hooks/useEditorNodeSync';
+import { hydrateAgentSessions } from '@renderer/hooks/useAgent';
 import { useAppStore } from '@renderer/stores';
 
 export const AppShell: FC = () => {
@@ -18,6 +19,11 @@ export const AppShell: FC = () => {
 
   // Sync EditorNode on canvas with tab lifecycle
   useEditorNodeSync(activeProjectId);
+
+  // Hydrate agent sessions from SQLite on startup
+  useEffect(() => {
+    hydrateAgentSessions();
+  }, []);
 
   // Escape returns to canvas from IDE mode (no modifiers, no modal open)
   useEffect(() => {
