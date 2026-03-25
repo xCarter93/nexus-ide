@@ -1,7 +1,5 @@
-import { readFile } from 'fs/promises';
-import { join, resolve, normalize } from 'path';
-import { FilesystemService } from '../filesystem.service';
-import { PtyService } from '../pty.service';
+import { readFile, readdir } from 'fs/promises';
+import { resolve, normalize } from 'path';
 import type { WebContents } from 'electron';
 
 export interface ToolContext {
@@ -15,15 +13,6 @@ export interface ToolExecutionResult {
   requiresApproval?:
     | { type: 'command'; command: string }
     | { type: 'write_file'; filePath: string; original: string; modified: string };
-}
-
-// Service singletons -- injected once at module init
-let _filesystemService: FilesystemService | null = null;
-let _ptyService: PtyService | null = null;
-
-export function initToolExecutorServices(fs: FilesystemService, pty: PtyService): void {
-  _filesystemService = fs;
-  _ptyService = pty;
 }
 
 /**
@@ -77,13 +66,13 @@ export async function executeToolCall(
       const relativePath = (args.path as string) ?? '.';
       const absPath = resolveProjectPath(relativePath, context);
 
-      if (!_filesystemService) {
-        throw new Error('FilesystemService not initialized');
-      }
-
-      const entries = await _filesystemService.readdir(absPath);
-      const listing = entries
-        .map((e) => `${e.isDirectory ? '[dir]' : '[file]'} ${e.name}`)
+      const entries = await readdir(absPath, { withFileTypes: true });
+      const sorted = entries.sort((a, b) => {
+        if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+      const listing = sorted
+        .map((e) => `${e.isDirectory() ? '[dir]' : '[file]'} ${e.name}`)
         .join('\n');
       return { result: listing || '(empty directory)' };
     }
@@ -158,10 +147,12 @@ export async function executeToolCall(
 
       // Check allowlist
       if (isCommandAllowed(command, context.commandAllowlist)) {
-        // Auto-approved: execute immediately
-        if (_ptyService) {
-          const sessionId = context.terminalSessionIds[0];
-          _ptyService.write(sessionId, command + '\n');
+        // Auto-approved: execute via pty service
+        const { getPtyService } = await import('../../ipc/pty.handlers');
+        const ptyService = getPtyService();
+        const termSessionId = context.terminalSessionIds[0];
+        if (ptyService) {
+          ptyService.write(termSessionId, command + '\n');
         }
         return { result: `Command executed: ${command}` };
       }

@@ -5,6 +5,10 @@ import { PtyService } from '../services/pty.service';
 
 let ptyService: PtyService;
 
+export function getPtyService(): PtyService | null {
+  return ptyService ?? null;
+}
+
 function getWindow(): BrowserWindow | null {
   return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
 }
