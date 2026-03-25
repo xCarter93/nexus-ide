@@ -80,9 +80,10 @@ export async function runAgentLoop(params: {
 
     iteration++;
 
-    // Accumulate tool calls during streaming
+    // Accumulate tool calls and text during streaming
     const toolCalls: AccumulatedToolCall[] = [];
     const argAccumulators = new Map<string, string>();
+    let assistantText = '';
 
     await adapter.stream(
       { ...request, messages },
@@ -91,8 +92,12 @@ export async function runAgentLoop(params: {
         // Forward event to renderer
         onEvent(event);
 
-        // Accumulate tool calls
+        // Accumulate tool calls and text
         switch (event.type) {
+          case 'text_delta':
+            assistantText += event.text;
+            break;
+
           case 'tool_call_start':
             toolCalls.push({ id: event.id, name: event.name, args: '' });
             argAccumulators.set(event.id, '');
@@ -120,6 +125,22 @@ export async function runAgentLoop(params: {
     if (toolCalls.length === 0) {
       return;
     }
+
+    // Append the assistant's message with tool_use blocks to conversation
+    // Anthropic requires the assistant message with tool_use blocks before any tool_result
+    messages.push({
+      role: 'assistant',
+      content: assistantText,
+      toolUse: toolCalls.map((tc) => {
+        let input: Record<string, unknown>;
+        try {
+          input = JSON.parse(tc.args) as Record<string, unknown>;
+        } catch {
+          input = { _raw: tc.args };
+        }
+        return { id: tc.id, name: tc.name, input };
+      }),
+    });
 
     // Process each tool call
     for (const tc of toolCalls) {

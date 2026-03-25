@@ -6,6 +6,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system' | 'tool_result';
   content: string;
   toolCallId?: string;
+  // Tool use blocks from assistant response (needed for multi-turn tool use)
+  toolUse?: { id: string; name: string; input: Record<string, unknown> }[];
 }
 
 // Tool definition (JSON Schema-based, provider-agnostic)

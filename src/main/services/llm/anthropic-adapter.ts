@@ -26,6 +26,25 @@ function toAnthropicMessages(
           ],
         };
       }
+      // Assistant message with tool_use blocks
+      if (m.role === 'assistant' && m.toolUse && m.toolUse.length > 0) {
+        const contentBlocks: Anthropic.ContentBlockParam[] = [];
+        if (m.content) {
+          contentBlocks.push({ type: 'text' as const, text: m.content });
+        }
+        for (const tu of m.toolUse) {
+          contentBlocks.push({
+            type: 'tool_use' as const,
+            id: tu.id,
+            name: tu.name,
+            input: tu.input,
+          });
+        }
+        return {
+          role: 'assistant' as const,
+          content: contentBlocks,
+        };
+      }
       return {
         role: m.role as 'user' | 'assistant',
         content: m.content,
