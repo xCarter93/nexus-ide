@@ -11,6 +11,8 @@ import { AgentSessionList } from '@renderer/components/agent/AgentSessionList';
 import { AgentChat } from '@renderer/components/agent/AgentChat';
 import { AgentModelPicker } from '@renderer/components/agent/AgentModelPicker';
 import { ApiKeySettings } from '@renderer/components/settings/ApiKeySettings';
+import { McpSettings } from '@renderer/components/mcp/McpSettings';
+import { Separator } from '@renderer/components/ui/separator';
 
 interface AgentSidebarProps {
   projectId: string;
@@ -106,6 +108,8 @@ export const AgentSidebar: FC<AgentSidebarProps> = ({ projectId }) => {
         <DialogContent className="max-w-xl max-h-[80vh] overflow-y-auto">
           <DialogTitle className="sr-only">Agent Settings</DialogTitle>
           <ApiKeySettings />
+          <Separator className="my-4" />
+          <McpSettings />
         </DialogContent>
       </Dialog>
     </div>
