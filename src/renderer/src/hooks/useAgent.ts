@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 import { nanoid } from 'nanoid';
 import { useAppStore } from '@renderer/stores';
 import type { ToolDefinition, StreamEvent, AgentMessage, PendingToolCall } from '@nexus-ide/shared';
-import type { Node } from '@xyflow/react';
+import type { Node, Edge } from '@xyflow/react';
 
 // ── Module-level state (persists across unmount/remount) ────────────────────
 
@@ -58,9 +58,11 @@ export function sendAgentMessage(sessionId: string, userInput: string): void {
     content: m.content,
   }));
 
-  // Build tools from connected nodes
+  // Build tools and context from connected nodes
   const nodes = store.nodes as Node[];
+  const edges = store.edges;
   const tools = buildToolsFromConnectedNodes(session.connectedNodes, nodes);
+  const connectedNodeContexts = buildConnectedNodeContexts(session.connectedNodes, nodes, edges);
 
   // Transition to streaming
   store.transitionAgentStatus(sessionId, 'streaming');
@@ -69,7 +71,7 @@ export function sendAgentMessage(sessionId: string, userInput: string): void {
   const controller = new AbortController();
   agentControllers.set(sessionId, controller);
 
-  // Send via IPC
+  // Send via IPC with connected node context for tool scoping
   window.nexus.invoke(
     'agent:send-message',
     sessionId,
@@ -78,6 +80,7 @@ export function sendAgentMessage(sessionId: string, userInput: string): void {
     session.modelId,
     session.systemPrompt,
     tools,
+    connectedNodeContexts,
   );
 }
 
@@ -260,4 +263,65 @@ export function buildToolsFromConnectedNodes(
   }
 
   return tools;
+}
+
+// ── Connected node context builder ───────────────────────────────────────
+
+/**
+ * Build context info from connected nodes to pass to main process for ToolContext.
+ * Extracts project roots and terminal session IDs from connected canvas nodes.
+ */
+export function buildConnectedNodeContexts(
+  connectedNodeIds: string[],
+  nodes: Node[],
+  _edges: Edge[],
+): { projectRoots: Record<string, string>; terminalSessionIds: string[] } {
+  const projectRoots: Record<string, string> = {};
+  const terminalSessionIds: string[] = [];
+
+  for (const nodeId of connectedNodeIds) {
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node) continue;
+
+    switch (node.type) {
+      case 'projectCard':
+      case 'projectIsolate': {
+        const rootPath = (node.data as Record<string, unknown>).rootPath as string | undefined;
+        if (rootPath) {
+          projectRoots[nodeId] = rootPath;
+        }
+        break;
+      }
+
+      case 'editor': {
+        // Editor nodes belong to a project -- find the project root via projectId
+        const projectId = (node.data as Record<string, unknown>).projectId as string | undefined;
+        if (projectId) {
+          // Find the project node to get the rootPath
+          const projectNode = nodes.find(
+            (n) =>
+              (n.type === 'projectCard' || n.type === 'projectIsolate') &&
+              (n.data as Record<string, unknown>).projectId === projectId,
+          );
+          if (projectNode) {
+            const rootPath = (projectNode.data as Record<string, unknown>).rootPath as string | undefined;
+            if (rootPath) {
+              projectRoots[nodeId] = rootPath;
+            }
+          }
+        }
+        break;
+      }
+
+      case 'terminal': {
+        const sessionId = (node.data as Record<string, unknown>).sessionId as string | undefined;
+        if (sessionId) {
+          terminalSessionIds.push(sessionId);
+        }
+        break;
+      }
+    }
+  }
+
+  return { projectRoots, terminalSessionIds };
 }
