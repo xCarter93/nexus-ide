@@ -80,6 +80,14 @@ export async function runAgentLoop(params: {
 
     iteration++;
 
+    // Signal streaming status at start of each iteration so UI shows indicator
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('agent:status', {
+        sessionId,
+        status: 'streaming',
+      });
+    }
+
     // Accumulate tool calls and text during streaming
     const toolCalls: AccumulatedToolCall[] = [];
     const argAccumulators = new Map<string, string>();
@@ -90,11 +98,10 @@ export async function runAgentLoop(params: {
       { ...request, messages },
       apiKey,
       (event) => {
-        // Accumulate tool calls and text locally
         switch (event.type) {
           case 'text_delta':
             assistantText += event.text;
-            // Only forward text_delta — tool events are handled below
+            // Forward immediately for real-time streaming display
             onEvent(event);
             break;
 
@@ -102,7 +109,6 @@ export async function runAgentLoop(params: {
             hasToolCalls = true;
             toolCalls.push({ id: event.id, name: event.name, args: '' });
             argAccumulators.set(event.id, '');
-            // Don't forward to renderer — we'll send a consolidated status
             break;
 
           case 'tool_call_delta': {
@@ -120,8 +126,8 @@ export async function runAgentLoop(params: {
           }
 
           case 'message_end':
-            // Only forward message_end if this is a final response (no tool calls)
-            // For intermediate iterations, we suppress it to avoid empty bubbles
+            // Only forward for final iteration (no tool calls)
+            // We check hasToolCalls after stream completes
             if (!hasToolCalls) {
               onEvent(event);
             }
@@ -135,23 +141,20 @@ export async function runAgentLoop(params: {
       signal,
     );
 
-    // No tool calls -- LLM is done (message_end already forwarded)
+    // No tool calls -- this is the final response, message_end already forwarded
     if (toolCalls.length === 0) {
       return;
     }
 
-    // Send a consolidated tool-use status to renderer instead of individual events
-    const toolNames = toolCalls.map((tc) => tc.name);
-    onEvent({
-      type: 'text_delta',
-      text: '', // Empty — we use the status event below instead
-    });
-    // Send status update so renderer shows "Using tools..."
+    // Tool calls detected — tell renderer to clear intermediate streaming text
+    // and transition to tool_executing state
+
+    // Tool calls detected — discard buffered text (filler like "Let me look...")
+    // Send status update so renderer shows tool_executing state
     for (const win of BrowserWindow.getAllWindows()) {
       win.webContents.send('agent:status', {
         sessionId,
         status: 'tool_executing',
-        tools: toolNames,
       });
     }
 

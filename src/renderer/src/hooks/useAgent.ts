@@ -211,11 +211,30 @@ export function useAgentStream(sessionId: string): void {
     // Agent status updates (tool execution, etc.)
     const unsubStatus = window.nexus.on('agent:status', (payload) => {
       if (payload.sessionId !== sessionId) return;
-      store().transitionAgentStatus(
-        sessionId,
-        payload.status as import('@nexus-ide/shared').AgentStatus,
-        payload.error ? { error: payload.error } : undefined,
-      );
+      const status = payload.status as import('@nexus-ide/shared').AgentStatus;
+
+      // Clear intermediate streaming text when entering tool_executing
+      // (discards filler like "Let me look at your files...")
+      if (status === 'tool_executing') {
+        store().appendStreamingContent(sessionId, ''); // no-op but triggers re-eval
+        // Clear by setting streamingContent directly
+        const session = store().agentSessions[sessionId];
+        if (session && session.streamingContent) {
+          // Use a workaround: transition clears isStreaming, and we manually clear content
+          useAppStore.setState((s) => {
+            const sess = s.agentSessions[sessionId];
+            if (!sess) return {};
+            return {
+              agentSessions: {
+                ...s.agentSessions,
+                [sessionId]: { ...sess, streamingContent: '' },
+              },
+            };
+          });
+        }
+      }
+
+      store().transitionAgentStatus(sessionId, status, payload.error ? { error: payload.error } : undefined);
     });
 
     return () => {
