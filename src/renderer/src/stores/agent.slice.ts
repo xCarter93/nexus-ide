@@ -7,6 +7,7 @@ import type {
   AgentStatus,
   PendingToolCall,
   PendingDiff,
+  QueueItem,
 } from '@nexus-ide/shared';
 
 export interface AgentSlice {
@@ -63,9 +64,20 @@ export interface AgentSlice {
     sessionId: string,
     update: Partial<Pick<AgentSession, 'systemPrompt' | 'title' | 'projectId'>>
   ) => void;
+
+  // Queue actions
+  enqueueMessage: (sessionId: string, text: string) => void;
+  dequeueMessage: (sessionId: string) => QueueItem | undefined;
+  cancelQueueItem: (sessionId: string, itemId: string) => void;
+
+  // Fork actions
+  forkSession: (fromSessionId: string, atMessageIndex: number) => string;
+
+  // Edit actions
+  editAndResend: (sessionId: string, messageIndex: number, newText: string) => void;
 }
 
-export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set) => ({
+export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set, get) => ({
   agentSessions: {},
   sidebarActiveAgentId: null,
   agentSidebarVisible: false,
@@ -91,6 +103,7 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
       canvasNodeId: config.nodeId,
       createdAt: now,
       updatedAt: now,
+      messageQueue: [],
     };
     set((state) => ({
       agentSessions: { ...state.agentSessions, [sessionId]: session },
@@ -332,6 +345,132 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
         agentSessions: {
           ...state.agentSessions,
           [sessionId]: { ...session, ...update, updatedAt: Date.now() },
+        },
+      };
+    }),
+
+  // ── Queue actions ──────────────────────────────────────────────────────
+
+  enqueueMessage: (sessionId, text) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      const item: QueueItem = { id: nanoid(), text, timestamp: Date.now() };
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            messageQueue: [...session.messageQueue, item],
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  dequeueMessage: (sessionId) => {
+    let item: QueueItem | undefined;
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session || session.messageQueue.length === 0) return {};
+      item = session.messageQueue[0];
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            messageQueue: session.messageQueue.slice(1),
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    });
+    return item;
+  },
+
+  cancelQueueItem: (sessionId, itemId) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            messageQueue: session.messageQueue.filter((q) => q.id !== itemId),
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  // ── Fork action ────────────────────────────────────────────────────────
+
+  forkSession: (fromSessionId, atMessageIndex) => {
+    const source = get().agentSessions[fromSessionId];
+    if (!source) return '';
+
+    const newSessionId = get().createAgentSession({
+      providerId: source.providerId,
+      modelId: source.modelId,
+      systemPrompt: source.systemPrompt,
+      projectId: source.projectId,
+    });
+
+    // Copy messages up to and including the fork point
+    const forkedMessages = source.messages.slice(0, atMessageIndex + 1);
+
+    set((s) => {
+      const newSession = s.agentSessions[newSessionId];
+      if (!newSession) return {};
+      return {
+        agentSessions: {
+          ...s.agentSessions,
+          [newSessionId]: {
+            ...newSession,
+            messages: forkedMessages,
+            forkedFromSessionId: fromSessionId,
+            forkedAtMessageIndex: atMessageIndex,
+            title: `Fork of ${source.title}`,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    });
+
+    return newSessionId;
+  },
+
+  // ── Edit action ────────────────────────────────────────────────────────
+
+  editAndResend: (sessionId, messageIndex, newText) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+
+      // Preserve messages after the edit point as previous attempt
+      const oldTail = session.messages.slice(messageIndex);
+
+      // Slice messages before the edit point
+      const kept = session.messages.slice(0, messageIndex);
+
+      // Create updated user message
+      const updatedMessage: AgentMessage = {
+        ...session.messages[messageIndex],
+        content: newText,
+        timestamp: Date.now(),
+      };
+
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            messages: [...kept, updatedMessage],
+            previousAttempt: oldTail,
+            status: 'idle' as const,
+            updatedAt: Date.now(),
+          },
         },
       };
     }),

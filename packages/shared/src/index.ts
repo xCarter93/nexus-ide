@@ -36,6 +36,7 @@ export type {
   AgentSession,
   ModelInfo,
   AgentSessionMeta,
+  QueueItem,
 } from './types/agent';
 
 export type {

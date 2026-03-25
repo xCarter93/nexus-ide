@@ -10,6 +10,7 @@ const statusDotColor: Record<AgentStatus, string> = {
   tool_executing: 'oklch(0.75 0.15 55)',
   awaiting_approval: 'oklch(0.75 0.15 25)',
   error: 'oklch(0.65 0.2 25)',
+  queued: 'oklch(0.75 0.10 260)',
 };
 
 interface AgentSessionListProps {

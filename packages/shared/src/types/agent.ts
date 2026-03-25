@@ -1,5 +1,12 @@
 // Agent status (finite state machine states)
-export type AgentStatus = 'idle' | 'streaming' | 'tool_executing' | 'awaiting_approval' | 'error';
+export type AgentStatus = 'idle' | 'streaming' | 'tool_executing' | 'awaiting_approval' | 'error' | 'queued';
+
+// Queue item for stacking prompts while agent is busy
+export interface QueueItem {
+  id: string;
+  text: string;
+  timestamp: number;
+}
 
 // Chat message (normalized across providers)
 export interface ChatMessage {
@@ -84,6 +91,11 @@ export interface AgentSession {
   canvasNodeId?: string;
   createdAt: number;
   updatedAt: number;
+  // Queue & fork extensions
+  messageQueue: QueueItem[];
+  forkedFromSessionId?: string;
+  forkedAtMessageIndex?: number;
+  previousAttempt?: AgentMessage[]; // messages from before an edit, preserved for display
 }
 
 // Model info for model picker

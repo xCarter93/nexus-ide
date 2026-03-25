@@ -12,6 +12,7 @@
  */
 import { useEffect } from 'react';
 import { nanoid } from 'nanoid';
+import { toast } from 'sonner';
 import { useAppStore } from '@renderer/stores';
 import type { ToolDefinition, StreamEvent, AgentMessage, PendingToolCall } from '@nexus-ide/shared';
 import type { Node, Edge } from '@xyflow/react';
@@ -37,37 +38,43 @@ export function cancelAgentStream(sessionId: string): void {
 
 // ── Send message ────────────────────────────────────────────────────────────
 
-export function sendAgentMessage(sessionId: string, userInput: string): void {
+export function sendAgentMessage(sessionId: string, userInput: string, opts?: { skipAppend?: boolean }): void {
   const store = useAppStore.getState();
   const session = store.agentSessions[sessionId];
   if (!session || !userInput.trim()) return;
 
-  // Create user message and append to store
-  const userMessage: AgentMessage = {
-    id: nanoid(),
-    role: 'user',
-    content: userInput.trim(),
-    timestamp: Date.now(),
-  };
-  store.appendAgentMessage(sessionId, userMessage);
+  let allMessages: AgentMessage[];
 
-  // Persist session + user message to SQLite (session must exist before messages due to FK)
-  window.nexus.invoke('agent:save-session', {
-    id: session.id,
-    providerId: session.providerId,
-    modelId: session.modelId,
-    title: session.title,
-    status: session.status,
-    projectId: session.projectId,
-    canvasNodeId: session.canvasNodeId,
-    createdAt: session.createdAt,
-    updatedAt: session.updatedAt,
-  }).then(() => {
-    window.nexus.invoke('agent:save-message', sessionId, userMessage);
-  });
+  if (opts?.skipAppend) {
+    // Message already in store (e.g., edit-and-resend flow)
+    allMessages = session.messages;
+  } else {
+    // Create user message and append to store
+    const userMessage: AgentMessage = {
+      id: nanoid(),
+      role: 'user',
+      content: userInput.trim(),
+      timestamp: Date.now(),
+    };
+    store.appendAgentMessage(sessionId, userMessage);
 
-  // Build messages array for IPC (include all messages for context)
-  const allMessages = [...session.messages, userMessage];
+    // Persist session + user message to SQLite (session must exist before messages due to FK)
+    window.nexus.invoke('agent:save-session', {
+      id: session.id,
+      providerId: session.providerId,
+      modelId: session.modelId,
+      title: session.title,
+      status: session.status,
+      projectId: session.projectId,
+      canvasNodeId: session.canvasNodeId,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    }).then(() => {
+      window.nexus.invoke('agent:save-message', sessionId, userMessage);
+    });
+
+    allMessages = [...session.messages, userMessage];
+  }
   const ipcMessages = allMessages.map((m) => ({
     role: m.role,
     content: m.content,
@@ -182,6 +189,9 @@ export function useAgentStream(sessionId: string): void {
                 window.nexus.invoke('agent:save-message', sessionId, lastMsg);
               }
             }
+
+            // Process queued messages now that agent is idle
+            setTimeout(() => processQueue(sessionId), 0);
             break;
           }
 
@@ -476,4 +486,53 @@ export function buildConnectedNodeContexts(
   }
 
   return { projectRoots, terminalSessionIds };
+}
+
+// ── Queue processing ────────────────────────────────────────────────────
+
+/**
+ * Process the next queued message for a session if the agent is idle.
+ * Called whenever status transitions to 'idle'.
+ */
+export function processQueue(sessionId: string): void {
+  const store = useAppStore.getState();
+  const session = store.agentSessions[sessionId];
+  if (!session || session.status !== 'idle' || session.messageQueue.length === 0) return;
+
+  const item = store.dequeueMessage(sessionId);
+  if (item) {
+    sendAgentMessage(sessionId, item.text);
+  }
+}
+
+// ── Fork helper ─────────────────────────────────────────────────────────
+
+/**
+ * Fork a conversation from a specific message index into a new session.
+ * Switches sidebar to the new session and shows a toast.
+ */
+export function forkConversation(sessionId: string, atMessageIndex: number): void {
+  const store = useAppStore.getState();
+  const newSessionId = store.forkSession(sessionId, atMessageIndex);
+  if (newSessionId) {
+    store.setSidebarActiveAgentId(newSessionId);
+    toast.success('Conversation forked');
+  }
+}
+
+// ── Edit helper ─────────────────────────────────────────────────────────
+
+/**
+ * Edit a user message and re-send the conversation from that point.
+ * Preserves old messages after the edit point in previousAttempt.
+ */
+export function editAndResendMessage(
+  sessionId: string,
+  messageIndex: number,
+  newText: string,
+): void {
+  const store = useAppStore.getState();
+  store.editAndResend(sessionId, messageIndex, newText);
+  // Re-send -- message already in store from editAndResend, skip appending
+  sendAgentMessage(sessionId, newText, { skipAppend: true });
 }
