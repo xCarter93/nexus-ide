@@ -2,11 +2,14 @@ import { readFile, readdir } from 'fs/promises';
 import { resolve, normalize } from 'path';
 import type { WebContents } from 'electron';
 import { isMcpTool, executeMcpTool } from '../mcp/mcp-tool-bridge';
+import { createAgentWorktree, getActiveWorktree } from '../git-worktree.service';
 
 export interface ToolContext {
   projectRoots: Map<string, string>; // nodeId -> rootPath
   terminalSessionIds: string[];      // connected terminal session IDs
   commandAllowlist: string[];        // patterns for auto-approval
+  sessionId?: string;                // agent session ID
+  worktreePath?: string;             // if set, remap write paths to worktree
 }
 
 export interface ToolExecutionResult {
@@ -35,6 +38,44 @@ function resolveProjectPath(relativePath: string, context: ToolContext): string 
   }
 
   return resolved;
+}
+
+/**
+ * Lazily ensure a worktree exists for the agent session.
+ * Called on first write operation -- reads don't need a worktree.
+ */
+async function ensureWorktree(context: ToolContext): Promise<string | undefined> {
+  if (!context.sessionId) return undefined;
+
+  const existing = getActiveWorktree(context.sessionId);
+  if (existing) {
+    context.worktreePath = existing.worktreePath;
+    return existing.worktreePath;
+  }
+
+  // Lazy creation: only when first write happens
+  const roots = Array.from(context.projectRoots.values());
+  if (roots.length === 0) return undefined;
+
+  const wt = await createAgentWorktree(roots[0], context.sessionId);
+  context.worktreePath = wt;
+  return wt;
+}
+
+/**
+ * Remap a path from main project root to worktree root.
+ */
+function remapToWorktree(absPath: string, context: ToolContext): string {
+  if (!context.worktreePath) return absPath;
+
+  const roots = Array.from(context.projectRoots.values());
+  if (roots.length === 0) return absPath;
+
+  const root = roots[0];
+  if (absPath.startsWith(root)) {
+    return context.worktreePath + absPath.slice(root.length);
+  }
+  return absPath;
 }
 
 /**
@@ -109,7 +150,12 @@ export async function executeToolCall(
         return { result: 'Error: path and content arguments are required.' };
       }
 
+      // Ensure worktree exists for agent writes
+      await ensureWorktree(context);
+
       const absPath = resolveProjectPath(relativePath, context);
+      // Remap write path to worktree if agent session
+      const writePath = remapToWorktree(absPath, context);
 
       // Read current file content (if exists) for diff review
       let original = '';
@@ -123,7 +169,7 @@ export async function executeToolCall(
         result: 'pending_review',
         requiresApproval: {
           type: 'write_file',
-          filePath: absPath,
+          filePath: writePath,
           original,
           modified: newContent,
         },
@@ -151,14 +197,22 @@ export async function executeToolCall(
         };
       }
 
+      // Ensure worktree exists for agent command execution
+      await ensureWorktree(context);
+
       // Check allowlist
       if (isCommandAllowed(command, context.commandAllowlist)) {
         // Auto-approved: execute via pty service
+        // If worktree is active, prefix with cd to worktree path
         const { getPtyService } = await import('../../ipc/pty.handlers');
         const ptyService = getPtyService();
         const termSessionId = context.terminalSessionIds[0];
         if (ptyService) {
-          ptyService.write(termSessionId, command + '\n');
+          if (context.worktreePath) {
+            ptyService.write(termSessionId, `cd ${context.worktreePath} && ${command}\n`);
+          } else {
+            ptyService.write(termSessionId, command + '\n');
+          }
         }
         return { result: `Command executed: ${command}` };
       }

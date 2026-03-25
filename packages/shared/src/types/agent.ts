@@ -96,6 +96,10 @@ export interface AgentSession {
   forkedFromSessionId?: string;
   forkedAtMessageIndex?: number;
   previousAttempt?: AgentMessage[]; // messages from before an edit, preserved for display
+  // Worktree isolation
+  worktreePath?: string;      // path to agent's git worktree (if created)
+  worktreeBranch?: string;    // branch name for worktree (e.g. nexus/agent-{sessionId})
+
   // Plan mode
   planMode: boolean;
   activePlan?: {

@@ -5,6 +5,13 @@ import type { AgentSessionStore } from '../services/agent-session-store';
 import { getAdapter } from '../services/llm/provider-adapter';
 import { runAgentLoop, resolveToolResult, cleanupAgentLoop } from '../services/llm/agent-loop';
 import type { ToolContext } from '../services/llm/tool-executor';
+import {
+  mergeWorktreeBack,
+  removeAgentWorktree,
+  getWorktreeDiff,
+  getActiveWorktree,
+  cleanupOrphanedWorktrees,
+} from '../services/git-worktree.service';
 
 // Active stream abort controllers keyed by sessionId
 const activeStreams = new Map<string, AbortController>();
@@ -140,6 +147,7 @@ export function registerAgentHandlers(
         ),
         terminalSessionIds: connectedNodeContexts?.terminalSessionIds ?? [],
         commandAllowlist: _agentSessionStore.getCommandAllowlist(),
+        sessionId,
       };
 
       try {
@@ -260,14 +268,37 @@ export function registerAgentHandlers(
       _agentSessionStore.setCommandAllowlist(patterns);
     },
   );
+
+  // --- Worktree operations ---
+
+  ipcMain.handle('agent:merge-worktree', async (_event, sessionId: string) => {
+    await mergeWorktreeBack(sessionId);
+  });
+
+  ipcMain.handle('agent:discard-worktree', async (_event, sessionId: string) => {
+    await removeAgentWorktree(sessionId);
+  });
+
+  ipcMain.handle('agent:worktree-diff', async (_event, sessionId: string) => {
+    return getWorktreeDiff(sessionId);
+  });
+
+  // Clean up orphaned worktrees on startup
+  cleanupOrphanedWorktrees().catch((err) =>
+    console.error('[agent] Failed to cleanup orphaned worktrees:', err),
+  );
 }
 
 export function cleanupAgentHandlers(): void {
-  // Abort all active streams
+  // Abort all active streams and clean up worktrees
   for (const [sessionId, controller] of activeStreams) {
     controller.abort();
     flushBatcher(sessionId);
     cleanupAgentLoop(sessionId);
+    // Clean up worktree if exists
+    if (getActiveWorktree(sessionId)) {
+      removeAgentWorktree(sessionId).catch(() => {});
+    }
   }
   activeStreams.clear();
   streamBatchers.clear();
@@ -285,4 +316,7 @@ export function cleanupAgentHandlers(): void {
   ipcMain.removeHandler('agent:submit-tool-result');
   ipcMain.removeHandler('agent:get-command-allowlist');
   ipcMain.removeHandler('agent:set-command-allowlist');
+  ipcMain.removeHandler('agent:merge-worktree');
+  ipcMain.removeHandler('agent:discard-worktree');
+  ipcMain.removeHandler('agent:worktree-diff');
 }
