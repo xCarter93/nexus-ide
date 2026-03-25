@@ -51,6 +51,9 @@ export function sendAgentMessage(sessionId: string, userInput: string): void {
   };
   store.appendAgentMessage(sessionId, userMessage);
 
+  // Persist user message to SQLite
+  window.nexus.invoke('agent:save-message', sessionId, userMessage);
+
   // Build messages array for IPC (include all messages for context)
   const allMessages = [...session.messages, userMessage];
   const ipcMessages = allMessages.map((m) => ({
@@ -138,11 +141,21 @@ export function useAgentStream(sessionId: string): void {
             break;
           }
 
-          case 'message_end':
+          case 'message_end': {
             store().finalizeStreamingMessage(sessionId, event.usage);
             store().transitionAgentStatus(sessionId, 'idle');
             agentControllers.delete(sessionId);
+
+            // Persist the finalized assistant message to SQLite
+            const finalSession = store().agentSessions[sessionId];
+            if (finalSession && finalSession.messages.length > 0) {
+              const lastMsg = finalSession.messages[finalSession.messages.length - 1];
+              if (lastMsg.role === 'assistant') {
+                window.nexus.invoke('agent:save-message', sessionId, lastMsg);
+              }
+            }
             break;
+          }
 
           case 'error':
             store().transitionAgentStatus(sessionId, 'error', {
@@ -263,6 +276,85 @@ export function buildToolsFromConnectedNodes(
   }
 
   return tools;
+}
+
+// ── Hydration & persistence ───────────────────────────────────────────────
+
+/**
+ * Hydrate agent sessions from SQLite on app startup.
+ * Loads session metadata (without messages) to avoid loading large chat histories eagerly.
+ * Messages are lazy-loaded when a session is opened.
+ */
+export async function hydrateAgentSessions(): Promise<void> {
+  try {
+    const sessions = await window.nexus.invoke('agent:list-sessions');
+    const store = useAppStore.getState();
+
+    for (const meta of sessions) {
+      // Skip if session already exists in store (e.g., created during this app session)
+      if (store.agentSessions[meta.id]) continue;
+
+      // Add session shell to store (messages empty, will lazy-load)
+      store.createAgentSession({
+        providerId: meta.providerId,
+        modelId: meta.modelId,
+        projectId: meta.projectId,
+        nodeId: meta.canvasNodeId,
+      });
+
+      // Overwrite the auto-generated ID with the persisted one
+      // by removing the auto-created and manually inserting
+      const autoSessions = useAppStore.getState().agentSessions;
+      const autoKeys = Object.keys(autoSessions);
+      const lastKey = autoKeys[autoKeys.length - 1];
+      if (lastKey && lastKey !== meta.id) {
+        const autoSession = autoSessions[lastKey];
+        useAppStore.setState((s) => {
+          const { [lastKey]: _, ...rest } = s.agentSessions;
+          return {
+            agentSessions: {
+              ...rest,
+              [meta.id]: {
+                ...autoSession,
+                id: meta.id,
+                title: meta.title,
+                status: 'idle',
+                createdAt: meta.createdAt,
+                updatedAt: meta.updatedAt,
+              },
+            },
+          };
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[useAgent] Failed to hydrate agent sessions:', err);
+  }
+}
+
+/**
+ * Lazy-load messages for a session from SQLite.
+ * Call this when a session tab is opened and messages haven't been loaded yet.
+ */
+export async function loadSessionMessages(sessionId: string): Promise<void> {
+  try {
+    const session = useAppStore.getState().agentSessions[sessionId];
+    if (!session) return;
+
+    // Only load if messages are empty and session is older than 1s (not freshly created)
+    if (session.messages.length > 0 || session.createdAt > Date.now() - 1000) return;
+
+    const messages = await window.nexus.invoke('agent:load-messages', sessionId);
+    if (messages.length === 0) return;
+
+    // Batch-append all loaded messages
+    const store = useAppStore.getState();
+    for (const msg of messages) {
+      store.appendAgentMessage(sessionId, msg);
+    }
+  } catch (err) {
+    console.error('[useAgent] Failed to load session messages:', err);
+  }
 }
 
 // ── Connected node context builder ───────────────────────────────────────

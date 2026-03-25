@@ -14,14 +14,16 @@
  * - Accessibility: role="log", aria-live="polite"
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowDown, Eye, EyeOff } from 'lucide-react';
+import { ArrowDown, Eye, EyeOff, FileCode } from 'lucide-react';
 import { ScrollArea } from '@renderer/components/ui/scroll-area';
 import { Button } from '@renderer/components/ui/button';
 import { useAppStore } from '@renderer/stores';
-import { useAgentStream } from '@renderer/hooks/useAgent';
+import { useAgentStream, loadSessionMessages } from '@renderer/hooks/useAgent';
 import { AgentMessage } from '@renderer/components/agent/AgentMessage';
 import { AgentToolCall } from '@renderer/components/agent/AgentToolCall';
 import { AgentInput } from '@renderer/components/agent/AgentInput';
+import { AgentSystemPrompt } from '@renderer/components/agent/AgentSystemPrompt';
+import { CommandApproval } from '@renderer/components/agent/CommandApproval';
 import { cn } from '@renderer/lib/utils';
 
 interface AgentChatProps {
@@ -44,6 +46,14 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
   const streamingContent = session?.streamingContent ?? '';
   const isStreaming = session?.isStreaming ?? false;
   const pendingToolCalls = session?.pendingToolCalls ?? [];
+  const pendingDiffs = session?.pendingDiffs ?? [];
+
+  // Lazy-load messages from SQLite if session was hydrated without them
+  useEffect(() => {
+    if (sessionId) {
+      loadSessionMessages(sessionId);
+    }
+  }, [sessionId]);
 
   // Auto-scroll to bottom on new messages (if user hasn't scrolled up)
   useEffect(() => {
@@ -79,6 +89,11 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
   if (!session || messages.length === 0) {
     return (
       <div className="flex h-full flex-col">
+        {session && (
+          <div className="border-b border-border/30">
+            <AgentSystemPrompt sessionId={sessionId} />
+          </div>
+        )}
         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
           <h3 className="text-sm font-semibold text-foreground mb-2">
             Start a conversation
@@ -95,6 +110,11 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
 
   return (
     <div className={cn('flex h-full flex-col', compact && 'gap-0')}>
+      {/* System prompt editor */}
+      <div className="border-b border-border/30">
+        <AgentSystemPrompt sessionId={sessionId} />
+      </div>
+
       {/* System message toggle */}
       {messages.some((m) => m.role === 'system') && (
         <div className="flex items-center px-2 py-1 border-b border-border/30">
@@ -143,7 +163,40 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                         nextMsg.role === 'user'
                       );
                     })
-                    .map((tc) => <AgentToolCall key={tc.id} toolCall={tc} />)}
+                    .map((tc) => {
+                      // Render CommandApproval for execute_command tool calls awaiting approval
+                      if (tc.name === 'execute_command' && tc.status === 'pending') {
+                        return (
+                          <CommandApproval
+                            key={tc.id}
+                            sessionId={sessionId}
+                            toolCall={tc}
+                          />
+                        );
+                      }
+                      return <AgentToolCall key={tc.id} toolCall={tc} />;
+                    })}
+
+                {/* Render pending diffs after the last assistant message */}
+                {message.role === 'assistant' &&
+                  index === visibleMessages.length - 1 &&
+                  pendingDiffs
+                    .filter((d) => d.status === 'pending')
+                    .map((d) => (
+                      <div key={d.id} className="px-3 py-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[13px] text-primary gap-1.5 h-auto py-1"
+                          onClick={() => {
+                            useAppStore.getState().openDiffTab(sessionId, d.id);
+                          }}
+                        >
+                          <FileCode className="size-3.5" />
+                          Review changes to {d.filePath.split('/').pop()}
+                        </Button>
+                      </div>
+                    ))}
               </div>
             ))}
 
