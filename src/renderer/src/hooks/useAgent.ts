@@ -51,8 +51,20 @@ export function sendAgentMessage(sessionId: string, userInput: string): void {
   };
   store.appendAgentMessage(sessionId, userMessage);
 
-  // Persist user message to SQLite
-  window.nexus.invoke('agent:save-message', sessionId, userMessage);
+  // Persist session + user message to SQLite (session must exist before messages due to FK)
+  window.nexus.invoke('agent:save-session', {
+    id: session.id,
+    providerId: session.providerId,
+    modelId: session.modelId,
+    title: session.title,
+    status: session.status,
+    projectId: session.projectId,
+    canvasNodeId: session.canvasNodeId,
+    createdAt: session.createdAt,
+    updatedAt: session.updatedAt,
+  }).then(() => {
+    window.nexus.invoke('agent:save-message', sessionId, userMessage);
+  });
 
   // Build messages array for IPC (include all messages for context)
   const allMessages = [...session.messages, userMessage];
@@ -387,6 +399,14 @@ export function buildConnectedNodeContexts(
   const projectRoots: Record<string, string> = {};
   const terminalSessionIds: string[] = [];
 
+  // Look up rootPath from the project store since node.data only has projectId
+  const openProjects = useAppStore.getState().openProjects;
+
+  function getRootPathForProjectId(projectId: string): string | undefined {
+    const project = openProjects.find((p) => p.id === projectId);
+    return project?.rootPath;
+  }
+
   for (const nodeId of connectedNodeIds) {
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) continue;
@@ -394,28 +414,22 @@ export function buildConnectedNodeContexts(
     switch (node.type) {
       case 'projectCard':
       case 'projectIsolate': {
-        const rootPath = (node.data as Record<string, unknown>).rootPath as string | undefined;
-        if (rootPath) {
-          projectRoots[nodeId] = rootPath;
+        const projectId = (node.data as Record<string, unknown>).projectId as string | undefined;
+        if (projectId) {
+          const rootPath = getRootPathForProjectId(projectId);
+          if (rootPath) {
+            projectRoots[nodeId] = rootPath;
+          }
         }
         break;
       }
 
       case 'editor': {
-        // Editor nodes belong to a project -- find the project root via projectId
         const projectId = (node.data as Record<string, unknown>).projectId as string | undefined;
         if (projectId) {
-          // Find the project node to get the rootPath
-          const projectNode = nodes.find(
-            (n) =>
-              (n.type === 'projectCard' || n.type === 'projectIsolate') &&
-              (n.data as Record<string, unknown>).projectId === projectId,
-          );
-          if (projectNode) {
-            const rootPath = (projectNode.data as Record<string, unknown>).rootPath as string | undefined;
-            if (rootPath) {
-              projectRoots[nodeId] = rootPath;
-            }
+          const rootPath = getRootPathForProjectId(projectId);
+          if (rootPath) {
+            projectRoots[nodeId] = rootPath;
           }
         }
         break;
