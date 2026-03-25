@@ -47,7 +47,7 @@ export interface IpcInvokeChannels {
   'pty:pop-out': { args: [sessionId: string, title: string]; return: void };
 
   // Agent operations
-  'agent:send-message': { args: [sessionId: string, messages: { role: string; content: string }[], providerId: string, modelId: string, systemPrompt: string, tools: { name: string; description: string; inputSchema: Record<string, unknown> }[]]; return: void };
+  'agent:send-message': { args: [sessionId: string, messages: { role: string; content: string }[], providerId: string, modelId: string, systemPrompt: string, tools: { name: string; description: string; inputSchema: Record<string, unknown> }[], connectedNodeContexts?: { projectRoots: Record<string, string>; terminalSessionIds: string[] }]; return: void };
   'agent:cancel-stream': { args: [sessionId: string]; return: void };
   'agent:test-provider': { args: [providerId: string, apiKey: string]; return: { ok: boolean; error?: string } };
   'agent:list-models': { args: [providerId: string]; return: ModelInfo[] };

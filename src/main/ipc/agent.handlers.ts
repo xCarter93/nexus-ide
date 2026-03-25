@@ -3,6 +3,8 @@ import type { StreamEvent, AgentSessionMeta, AgentMessage } from '@nexus-ide/sha
 import type { CredentialStore } from '../services/safe-storage';
 import type { AgentSessionStore } from '../services/agent-session-store';
 import { getAdapter } from '../services/llm/provider-adapter';
+import { runAgentLoop, resolveToolResult, cleanupAgentLoop } from '../services/llm/agent-loop';
+import type { ToolContext } from '../services/llm/tool-executor';
 
 // Active stream abort controllers keyed by sessionId
 const activeStreams = new Map<string, AbortController>();
@@ -11,12 +13,6 @@ const activeStreams = new Map<string, AbortController>();
 const streamBatchers = new Map<
   string,
   { events: StreamEvent[]; timer: NodeJS.Timeout | null }
->();
-
-// Tool result storage for agentic loop (will be wired in Plan 06)
-const pendingToolResults = new Map<
-  string,
-  Map<string, { resolve: (value: string) => void; result?: string }>
 >();
 
 /**
@@ -97,6 +93,7 @@ export function registerAgentHandlers(
       modelId: string,
       systemPrompt: string,
       tools: { name: string; description: string; inputSchema: Record<string, unknown> }[],
+      connectedNodeContexts?: { projectRoots: Record<string, string>; terminalSessionIds: string[] },
     ) => {
       console.log('[agent] send-message:', { sessionId, providerId, modelId, msgCount: messages.length });
 
@@ -126,7 +123,7 @@ export function registerAgentHandlers(
         return;
       }
 
-      console.log('[agent] API key found, starting stream...');
+      console.log('[agent] API key found, starting agentic loop...');
 
       // Cancel any existing stream for this session
       activeStreams.get(sessionId)?.abort();
@@ -136,9 +133,19 @@ export function registerAgentHandlers(
 
       const sender = event.sender;
 
+      // Build ToolContext from connected node info
+      const toolContext: ToolContext = {
+        projectRoots: new Map(
+          Object.entries(connectedNodeContexts?.projectRoots ?? {}),
+        ),
+        terminalSessionIds: connectedNodeContexts?.terminalSessionIds ?? [],
+        commandAllowlist: _agentSessionStore.getCommandAllowlist(),
+      };
+
       try {
-        await adapter.stream(
-          {
+        await runAgentLoop({
+          sessionId,
+          request: {
             model: modelId,
             messages: messages.map((m) => ({
               role: m.role as 'user' | 'assistant' | 'system' | 'tool_result',
@@ -148,17 +155,21 @@ export function registerAgentHandlers(
             systemPrompt,
             tools,
           },
+          adapter,
           apiKey,
-          (streamEvent) => {
+          toolContext,
+          webContents: sender,
+          agentSessionStore: _agentSessionStore,
+          signal: controller.signal,
+          onEvent: (streamEvent) => {
             console.log('[agent] stream event:', streamEvent.type);
             batchedSend(sessionId, streamEvent, sender);
           },
-          controller.signal,
-        );
-        console.log('[agent] stream completed for:', sessionId);
+        });
+        console.log('[agent] agentic loop completed for:', sessionId);
       } catch (err: unknown) {
         const error = err as Error;
-        console.error('[agent] stream error:', error.message);
+        console.error('[agent] agentic loop error:', error.message);
         batchedSend(
           sessionId,
           { type: 'error', message: error.message, retryable: false },
@@ -167,6 +178,7 @@ export function registerAgentHandlers(
       } finally {
         flushBatcher(sessionId);
         activeStreams.delete(sessionId);
+        cleanupAgentLoop(sessionId);
       }
     },
   );
@@ -227,28 +239,12 @@ export function registerAgentHandlers(
     _agentSessionStore.deleteSession(sessionId);
   });
 
-  // --- Tool results (placeholder for agentic loop in Plan 06) ---
+  // --- Tool results (wired to agentic loop resolver) ---
 
   ipcMain.handle(
     'agent:submit-tool-result',
     async (_event, sessionId: string, toolCallId: string, result: string) => {
-      let sessionResults = pendingToolResults.get(sessionId);
-      if (!sessionResults) {
-        sessionResults = new Map();
-        pendingToolResults.set(sessionId, sessionResults);
-      }
-
-      const pending = sessionResults.get(toolCallId);
-      if (pending) {
-        pending.result = result;
-        pending.resolve(result);
-      } else {
-        // Store for later pickup
-        sessionResults.set(toolCallId, {
-          resolve: () => {},
-          result,
-        });
-      }
+      resolveToolResult(sessionId, toolCallId, result);
     },
   );
 
@@ -271,10 +267,10 @@ export function cleanupAgentHandlers(): void {
   for (const [sessionId, controller] of activeStreams) {
     controller.abort();
     flushBatcher(sessionId);
+    cleanupAgentLoop(sessionId);
   }
   activeStreams.clear();
   streamBatchers.clear();
-  pendingToolResults.clear();
 
   // Remove all agent IPC handlers
   ipcMain.removeHandler('agent:send-message');
