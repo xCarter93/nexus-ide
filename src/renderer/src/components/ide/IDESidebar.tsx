@@ -1,8 +1,10 @@
 import { type FC, useRef, useCallback } from 'react';
 import { TooltipProvider } from '@renderer/components/ui/tooltip';
 import { BackToCanvas } from './BackToCanvas';
+import { SidebarTabs } from './SidebarTabs';
 import { FileTree, type FileTreeHandle } from '@renderer/components/project/FileTree';
 import { ProjectToolbar } from '@renderer/components/project/ProjectToolbar';
+import { GitPanel } from '@renderer/components/git/GitPanel';
 import { useAppStore } from '@renderer/stores';
 import { detectLanguage } from '@renderer/lib/language-detect';
 
@@ -13,6 +15,7 @@ interface IDESidebarProps {
 export const IDESidebar: FC<IDESidebarProps> = ({ projectId }) => {
   const fileTreeRef = useRef<FileTreeHandle>(null);
   const project = useAppStore((s) => s.openProjects.find((p) => p.id === projectId));
+  const activeSidebarTab = useAppStore((s) => s.activeSidebarTab);
 
   const handleFileOpen = useCallback(
     (filePath: string, isDoubleClick: boolean) => {
@@ -34,38 +37,65 @@ export const IDESidebar: FC<IDESidebarProps> = ({ projectId }) => {
       {/* Back to Canvas */}
       <BackToCanvas />
 
-      {/* Project name header */}
-      <div className="px-4 py-2 border-b border-sidebar-border">
-        <span className="text-ide-heading font-semibold text-foreground truncate block">
-          {project.name}
-        </span>
-      </div>
+      {/* Tab bar */}
+      <TooltipProvider>
+        <SidebarTabs />
+      </TooltipProvider>
 
-      {/* Section header */}
-      <div className="px-4 py-1.5">
-        <span className="text-ide-label uppercase text-muted-foreground tracking-wider">Files</span>
-      </div>
+      {/* Explorer tab */}
+      <div
+        className="flex-1 flex flex-col overflow-hidden"
+        style={{ display: activeSidebarTab === 'explorer' ? 'flex' : 'none' }}
+      >
+        {/* Project name header */}
+        <div className="px-4 py-2 border-b border-sidebar-border">
+          <span className="text-ide-heading font-semibold text-foreground truncate block">
+            {project.name}
+          </span>
+        </div>
 
-      {/* Toolbar */}
-      <div className="px-2">
-        <ProjectToolbar
-          projectId={projectId}
-          onCollapseAll={() => fileTreeRef.current?.collapseAll()}
-          onNewFile={() => fileTreeRef.current?.createFile()}
-          onNewFolder={() => fileTreeRef.current?.createFolder()}
-        />
-      </div>
+        {/* Section header */}
+        <div className="px-4 py-1.5">
+          <span className="text-ide-label uppercase text-muted-foreground tracking-wider">Files</span>
+        </div>
 
-      {/* File tree -- fills remaining space via flex-1 + fillFlexParent on Tree */}
-      <div className="flex-1 overflow-hidden">
-        <TooltipProvider>
-          <FileTree
-            ref={fileTreeRef}
+        {/* Toolbar */}
+        <div className="px-2">
+          <ProjectToolbar
             projectId={projectId}
-            rootPath={project.rootPath}
-            onFileOpen={handleFileOpen}
+            onCollapseAll={() => fileTreeRef.current?.collapseAll()}
+            onNewFile={() => fileTreeRef.current?.createFile()}
+            onNewFolder={() => fileTreeRef.current?.createFolder()}
           />
-        </TooltipProvider>
+        </div>
+
+        {/* File tree -- fills remaining space via flex-1 + fillFlexParent on Tree */}
+        <div className="flex-1 overflow-hidden">
+          <TooltipProvider>
+            <FileTree
+              ref={fileTreeRef}
+              projectId={projectId}
+              rootPath={project.rootPath}
+              onFileOpen={handleFileOpen}
+            />
+          </TooltipProvider>
+        </div>
+      </div>
+
+      {/* Git tab */}
+      <div
+        className="flex-1 flex flex-col overflow-hidden"
+        style={{ display: activeSidebarTab === 'git' ? 'flex' : 'none' }}
+      >
+        <GitPanel projectPath={project.rootPath} />
+      </div>
+
+      {/* Search tab */}
+      <div
+        className="flex-1 flex flex-col overflow-hidden items-center justify-center"
+        style={{ display: activeSidebarTab === 'search' ? 'flex' : 'none' }}
+      >
+        <span className="text-ide-body text-muted-foreground">Search coming soon</span>
       </div>
     </div>
   );
