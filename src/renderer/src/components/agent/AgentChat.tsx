@@ -45,8 +45,10 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
   const messages = session?.messages ?? [];
   const streamingContent = session?.streamingContent ?? '';
   const isStreaming = session?.isStreaming ?? false;
+  const status = session?.status ?? 'idle';
   const pendingToolCalls = session?.pendingToolCalls ?? [];
   const pendingDiffs = session?.pendingDiffs ?? [];
+  const isWorking = status === 'streaming' || status === 'tool_executing';
 
   // Lazy-load messages from SQLite if session was hydrated without them
   useEffect(() => {
@@ -212,6 +214,20 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                 isStreaming
                 streamingContent={streamingContent}
               />
+            )}
+
+            {/* Working indicator — shown when agent is processing but no text yet */}
+            {isWorking && !streamingContent && (
+              <div className="flex items-center gap-2 px-3 py-2">
+                <div className="flex gap-1">
+                  <span className="size-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:0ms]" />
+                  <span className="size-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:150ms]" />
+                  <span className="size-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:300ms]" />
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {status === 'tool_executing' ? 'Reading project files...' : 'Thinking...'}
+                </span>
+              </div>
             )}
 
             {/* Scroll anchor */}
