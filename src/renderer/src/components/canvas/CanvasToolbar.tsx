@@ -102,6 +102,17 @@ const CanvasToolbarComponent: FC = () => {
         x: center.x + (Math.random() - 0.5) * 100,
         y: center.y + (Math.random() - 0.5) * 100,
       };
+
+      if (type === 'agent') {
+        const store = useAppStore.getState();
+        const sessionId = store.createAgentSession({
+          providerId: 'anthropic',
+          modelId: 'claude-sonnet-4-20250514',
+        });
+        addNode('agent', offset, { sessionId, label: 'Agent' });
+        return;
+      }
+
       addNode(type, offset);
     },
     [rfInstance, addNode],

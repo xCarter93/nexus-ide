@@ -37,6 +37,17 @@ const CanvasContextMenuComponent: FC<CanvasContextMenuProps> = ({ children }) =>
   const handleAddNode = useCallback(
     (type: string) => {
       const position = rfInstance.screenToFlowPosition(mousePos.current);
+
+      if (type === 'agent') {
+        const store = useAppStore.getState();
+        const sessionId = store.createAgentSession({
+          providerId: 'anthropic',
+          modelId: 'claude-sonnet-4-20250514',
+        });
+        addNode('agent', position, { sessionId, label: 'Agent' });
+        return;
+      }
+
       addNode(type, position);
     },
     [rfInstance, addNode],
