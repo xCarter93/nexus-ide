@@ -100,8 +100,10 @@ function renderGraphSvg(commits: CommitInfo[]): React.ReactNode {
   );
 }
 
+const EMPTY_COMMITS: CommitInfo[] = [];
+
 export const BranchGraph: FC<BranchGraphProps> = ({ projectPath }) => {
-  const commits = useAppStore((s) => s.gitLog[projectPath] ?? []);
+  const commits = useAppStore((s) => s.gitLog[projectPath] ?? EMPTY_COMMITS);
   const refreshGitLog = useAppStore((s) => s.refreshGitLog);
 
   const displayedCommits = useMemo(() => commits.slice(0, 50), [commits]);

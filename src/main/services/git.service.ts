@@ -275,28 +275,36 @@ export async function createBranch(projectPath: string, branchName: string): Pro
 export async function getLog(projectPath: string, limit: number): Promise<CommitInfo[]> {
   return withGitLock(projectPath, async () => {
     const git = createGitInstance(projectPath);
-    const log = await git.log({
-      maxCount: limit,
-      format: {
-        hash: '%H',
-        abbreviatedHash: '%h',
-        message: '%s',
-        author: '%an',
-        date: '%aI',
-        refs: '%D',
-        parentHashes: '%P',
-      },
-    });
+    try {
+      const log = await git.log({
+        maxCount: limit,
+        format: {
+          hash: '%H',
+          abbreviatedHash: '%h',
+          message: '%s',
+          author: '%an',
+          date: '%aI',
+          refs: '%D',
+          parentHashes: '%P',
+        },
+      });
 
-    return log.all.map((entry) => ({
-      hash: entry.hash,
-      abbreviatedHash: entry.abbreviatedHash,
-      message: entry.message,
-      author: entry.author,
-      date: entry.date,
-      refs: entry.refs,
-      parentHashes: entry.parentHashes ? entry.parentHashes.split(' ').filter(Boolean) : [],
-    }));
+      return log.all.map((entry) => ({
+        hash: entry.hash,
+        abbreviatedHash: entry.abbreviatedHash,
+        message: entry.message,
+        author: entry.author,
+        date: entry.date,
+        refs: entry.refs,
+        parentHashes: entry.parentHashes ? entry.parentHashes.split(' ').filter(Boolean) : [],
+      }));
+    } catch (err) {
+      // Empty repos (no commits yet) throw "does not have any commits yet"
+      if (err instanceof Error && err.message.includes('does not have any commits yet')) {
+        return [];
+      }
+      throw err;
+    }
   });
 }
 
