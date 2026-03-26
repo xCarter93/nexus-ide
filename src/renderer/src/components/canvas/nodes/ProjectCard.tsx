@@ -9,6 +9,21 @@ function ProjectCardComponent({ data, selected }: NodeProps) {
   const projectId = data.projectId as string;
   const label = data.label as string;
 
+  const rootPath = useAppStore((s) => s.openProjects.find((p) => p.id === projectId)?.rootPath ?? '');
+  const gitStatus = useAppStore((s) => s.gitStatus[rootPath]);
+  const isRepo = useAppStore((s) => s.gitIsRepo[rootPath]);
+
+  const branchName = gitStatus?.branch ?? null;
+  const changeCount = (gitStatus?.staged?.length ?? 0) + (gitStatus?.unstaged?.length ?? 0);
+  const hasConflicts = gitStatus?.hasConflicts ?? false;
+  const isClean = gitStatus?.isClean ?? true;
+
+  const dotColor = hasConflicts
+    ? 'oklch(0.65 0.2 25)'       // red for conflicts
+    : isClean
+      ? 'oklch(0.72 0.17 155)'   // green for clean
+      : 'oklch(0.75 0.15 85)';   // yellow/amber for dirty
+
   return (
     <div
       className={`w-[200px] h-[80px] rounded-[var(--radius)] border border-border overflow-hidden flex flex-col ${
@@ -37,8 +52,24 @@ function ProjectCardComponent({ data, selected }: NodeProps) {
 
       {/* Body - 44px */}
       <div className="bg-card px-3 py-2 flex-1 flex items-center gap-2">
-        <span className="text-ide-label text-muted-foreground">main</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-[oklch(0.72_0.17_155)]" />
+        {isRepo === false ? (
+          <span className="text-ide-label text-muted-foreground/60 italic">Not a git repo</span>
+        ) : branchName ? (
+          <>
+            <span className="text-ide-label text-muted-foreground truncate">{branchName}</span>
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ background: dotColor }}
+            />
+            {changeCount > 0 && (
+              <span className="text-ide-label text-muted-foreground/70">
+                {changeCount} {changeCount === 1 ? 'change' : 'changes'}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-ide-label text-muted-foreground/40">...</span>
+        )}
       </div>
 
       {/* Handles for satellite node connections */}
