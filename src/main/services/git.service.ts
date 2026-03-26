@@ -1,7 +1,7 @@
 import simpleGit, { type SimpleGit } from 'simple-git';
 import type { GitStatus, ChangedFile, BranchInfo, CommitInfo, FileDiffContents, GitFileStatus } from '@nexus-ide/shared';
 import { readFile } from 'fs/promises';
-import { extname, relative } from 'path';
+import { extname, isAbsolute, join, relative } from 'path';
 
 // Timeout tiers for different operation types
 const GIT_TIMEOUTS = {
@@ -213,14 +213,32 @@ export async function commitChanges(projectPath: string, message: string): Promi
 export async function pushBranch(projectPath: string): Promise<void> {
   return withGitLock(projectPath, async () => {
     const git = createGitInstance(projectPath, GIT_TIMEOUTS.NETWORK);
-    await git.push();
+    try {
+      await git.push();
+    } catch (err) {
+      // If no upstream, push with --set-upstream to origin
+      if (err instanceof Error && err.message.includes('has no upstream branch')) {
+        const branch = (await git.branchLocal()).current;
+        await git.push(['--set-upstream', 'origin', branch]);
+      } else {
+        throw err;
+      }
+    }
   });
 }
 
 export async function pullBranch(projectPath: string): Promise<void> {
   return withGitLock(projectPath, async () => {
     const git = createGitInstance(projectPath, GIT_TIMEOUTS.NETWORK);
-    await git.pull();
+    try {
+      await git.pull();
+    } catch (err) {
+      // If no tracking info, provide a clear error instead of raw git output
+      if (err instanceof Error && err.message.includes('no tracking information')) {
+        throw new Error('This branch has no remote tracking branch. Push first to set up tracking.');
+      }
+      throw err;
+    }
   });
 }
 
@@ -311,9 +329,13 @@ export async function getLog(projectPath: string, limit: number): Promise<Commit
 export async function getDiff(projectPath: string, filePath: string): Promise<FileDiffContents> {
   return withGitLock(projectPath, async () => {
     const git = createGitInstance(projectPath);
-    const relativePath = relative(projectPath, filePath);
-    // Use forward slashes for git (cross-platform)
-    const gitPath = relativePath.replace(/\\/g, '/');
+    // filePath may be relative (from git status) or absolute
+    const gitPath = isAbsolute(filePath)
+      ? relative(projectPath, filePath).replace(/\\/g, '/')
+      : filePath.replace(/\\/g, '/');
+    const fullPath = isAbsolute(filePath)
+      ? filePath
+      : join(projectPath, filePath);
 
     let original = '';
     try {
@@ -324,7 +346,6 @@ export async function getDiff(projectPath: string, filePath: string): Promise<Fi
 
     let modified = '';
     try {
-      const fullPath = filePath.startsWith('/') ? filePath : `${projectPath}/${relativePath}`;
       modified = await readFile(fullPath, 'utf-8');
     } catch {
       // Deleted file, modified is empty
