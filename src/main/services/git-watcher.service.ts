@@ -3,29 +3,33 @@ import { join } from 'path';
 import { EventEmitter } from 'events';
 
 /**
- * Watches .git/index and .git/HEAD for changes and emits debounced
- * 'status-changed' events. Uses only 2 file descriptors per project
- * (not the entire tree).
+ * Watches both .git internals (index, HEAD) AND working tree files for changes,
+ * emitting debounced 'status-changed' events. The git-internal watcher catches
+ * stage/commit/checkout; the working-tree watcher catches file edits/saves.
  */
 export class GitWatcher extends EventEmitter {
-  private watcher: chokidar.FSWatcher | null = null;
+  private gitWatcher: chokidar.FSWatcher | null = null;
+  private treeWatcher: chokidar.FSWatcher | null = null;
   private debounceTimer: NodeJS.Timeout | null = null;
   private readonly projectPath: string;
-  private readonly debounceMs: number;
+  private readonly gitDebounceMs: number;
+  private readonly treeDebounceMs: number;
 
-  constructor(projectPath: string, debounceMs = 100) {
+  constructor(projectPath: string, gitDebounceMs = 100, treeDebounceMs = 500) {
     super();
     this.projectPath = projectPath;
-    this.debounceMs = debounceMs;
+    this.gitDebounceMs = gitDebounceMs;
+    this.treeDebounceMs = treeDebounceMs;
   }
 
   start(): void {
-    if (this.watcher) return; // Already watching
+    if (this.gitWatcher) return; // Already watching
 
+    // Watch .git internals — fires on stage, commit, checkout, rebase
     const gitIndex = join(this.projectPath, '.git', 'index');
     const gitHead = join(this.projectPath, '.git', 'HEAD');
 
-    this.watcher = chokidar.watch([gitIndex, gitHead], {
+    this.gitWatcher = chokidar.watch([gitIndex, gitHead], {
       persistent: true,
       ignoreInitial: true,
       awaitWriteFinish: {
@@ -36,16 +40,40 @@ export class GitWatcher extends EventEmitter {
       followSymlinks: false,
     });
 
-    this.watcher.on('change', () => {
-      // Debounce rapid .git file changes (e.g., during rebase or merge)
-      if (this.debounceTimer) {
-        clearTimeout(this.debounceTimer);
-      }
-      this.debounceTimer = setTimeout(() => {
-        this.debounceTimer = null;
-        this.emit('status-changed', { projectPath: this.projectPath });
-      }, this.debounceMs);
+    this.gitWatcher.on('change', () => {
+      this.scheduleEmit(this.gitDebounceMs);
     });
+
+    // Watch working tree — fires on file edits/saves/creates/deletes
+    this.treeWatcher = chokidar.watch(this.projectPath, {
+      persistent: true,
+      ignoreInitial: true,
+      ignored: [
+        /(^|[/\\])\./,         // dotfiles/dotdirs (.git, .env, etc.)
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/build/**',
+        '**/.next/**',
+        '**/coverage/**',
+      ],
+      depth: 10,
+      usePolling: false,
+      followSymlinks: false,
+    });
+
+    this.treeWatcher.on('all', () => {
+      this.scheduleEmit(this.treeDebounceMs);
+    });
+  }
+
+  private scheduleEmit(debounceMs: number): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+    }
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
+      this.emit('status-changed', { projectPath: this.projectPath });
+    }, debounceMs);
   }
 
   async dispose(): Promise<void> {
@@ -53,9 +81,13 @@ export class GitWatcher extends EventEmitter {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
     }
-    if (this.watcher) {
-      await this.watcher.close();
-      this.watcher = null;
+    if (this.gitWatcher) {
+      await this.gitWatcher.close();
+      this.gitWatcher = null;
+    }
+    if (this.treeWatcher) {
+      await this.treeWatcher.close();
+      this.treeWatcher = null;
     }
     this.removeAllListeners();
   }
