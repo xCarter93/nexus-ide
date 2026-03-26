@@ -187,7 +187,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             dragIds.forEach((srcPath) => handleMove(srcPath, destDir));
           }}
         >
-          {(props) => <FileTreeNode {...props} onFileOpen={onFileOpen} />}
+          {(props) => <FileTreeNode {...props} onFileOpen={onFileOpen} rootPath={rootPath} />}
         </Tree>
       </div>
     </FileContextMenu>
