@@ -63,7 +63,7 @@ export interface AgentSlice {
   ) => void;
   updateAgentSession: (
     sessionId: string,
-    update: Partial<Pick<AgentSession, 'systemPrompt' | 'title' | 'projectId'>>
+    update: Partial<Pick<AgentSession, 'systemPrompt' | 'title' | 'projectId' | 'canvasNodeId'>>
   ) => void;
 
   // Queue actions

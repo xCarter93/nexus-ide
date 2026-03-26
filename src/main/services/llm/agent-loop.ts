@@ -1,4 +1,6 @@
 import { BrowserWindow } from 'electron';
+import { writeFile, mkdir } from 'fs/promises';
+import { dirname } from 'path';
 import type { ChatRequest, StreamEvent } from '@nexus-ide/shared';
 import type { ProviderAdapter } from './types';
 import type { ToolContext } from './tool-executor';
@@ -233,6 +235,19 @@ export async function runAgentLoop(params: {
 
         // Wait for user approval/rejection
         toolResultContent = await waitForToolResult(sessionId, tc.id);
+
+        // If approved and it's a write_file, perform the actual write
+        if (toolResultContent === 'approved' && execResult.requiresApproval.type === 'write_file') {
+          try {
+            const { filePath, modified } = execResult.requiresApproval;
+            await mkdir(dirname(filePath), { recursive: true });
+            await writeFile(filePath, modified, 'utf-8');
+            toolResultContent = `File written successfully: ${filePath}`;
+          } catch (writeErr: unknown) {
+            const errMsg = writeErr instanceof Error ? writeErr.message : String(writeErr);
+            toolResultContent = `Error writing file: ${errMsg}`;
+          }
+        }
       } else {
         toolResultContent = execResult.result;
       }

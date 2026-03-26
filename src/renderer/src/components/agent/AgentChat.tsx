@@ -17,7 +17,7 @@
  * - Accessibility: role="log", aria-live="polite"
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowDown, Eye, EyeOff, FileCode, Pencil, ListChecks } from 'lucide-react';
+import { ArrowDown, Eye, EyeOff, FileCode, Pencil, ListChecks, GitMerge } from 'lucide-react';
 import { ScrollArea } from '@renderer/components/ui/scroll-area';
 import { Button } from '@renderer/components/ui/button';
 import { Badge } from '@renderer/components/ui/badge';
@@ -64,6 +64,8 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
   const previousAttempt = session?.previousAttempt;
   const activePlan = session?.activePlan;
   const planMode = session?.planMode ?? false;
+  const worktreeBranch = session?.worktreeBranch ?? null;
+  const hasWorktree = !!worktreeBranch;
   const isWorking = status === 'streaming' || status === 'tool_executing';
 
   // Lazy-load messages from SQLite if session was hydrated without them
@@ -97,6 +99,17 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
       setIsAtBottom(true);
     }
   }, []);
+
+  // Tool call approval handlers (for write_file and other non-command tools)
+  const handleToolApprove = useCallback((toolCallId: string) => {
+    useAppStore.getState().updatePendingToolCall(sessionId, toolCallId, { status: 'approved' });
+    window.nexus.invoke('agent:submit-tool-result', sessionId, toolCallId, 'approved');
+  }, [sessionId]);
+
+  const handleToolReject = useCallback((toolCallId: string) => {
+    useAppStore.getState().updatePendingToolCall(sessionId, toolCallId, { status: 'rejected' });
+    window.nexus.invoke('agent:submit-tool-result', sessionId, toolCallId, 'rejected: user denied file write');
+  }, [sessionId]);
 
   // Filter messages based on system message visibility
   const visibleMessages = showSystemMessages
@@ -230,32 +243,30 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                     </div>
                   )}
 
-                {/* Render tool calls that belong after this message */}
+                {/* Render tool calls after the last assistant message */}
                 {message.role === 'assistant' &&
-                  pendingToolCalls
-                    .filter((tc) => {
-                      // Show tool calls after the assistant message that triggered them
-                      // Simple heuristic: show after the last assistant message before any tool_result
-                      const nextMsg = visibleMessages[index + 1];
+                  index === visibleMessages.reduce((last, m, i) => m.role === 'assistant' ? i : last, -1) &&
+                  pendingToolCalls.map((tc) => {
+                    // Render CommandApproval for execute_command tool calls awaiting approval
+                    if (tc.name === 'execute_command' && tc.status === 'pending') {
                       return (
-                        !nextMsg ||
-                        nextMsg.role === 'tool_result' ||
-                        nextMsg.role === 'user'
+                        <CommandApproval
+                          key={tc.id}
+                          sessionId={sessionId}
+                          toolCall={tc}
+                        />
                       );
-                    })
-                    .map((tc) => {
-                      // Render CommandApproval for execute_command tool calls awaiting approval
-                      if (tc.name === 'execute_command' && tc.status === 'pending') {
-                        return (
-                          <CommandApproval
-                            key={tc.id}
-                            sessionId={sessionId}
-                            toolCall={tc}
-                          />
-                        );
-                      }
-                      return <AgentToolCall key={tc.id} toolCall={tc} />;
-                    })}
+                    }
+                    return (
+                      <AgentToolCall
+                        key={tc.id}
+                        toolCall={tc}
+                        sessionId={sessionId}
+                        onApprove={tc.status === 'pending' ? handleToolApprove : undefined}
+                        onReject={tc.status === 'pending' ? handleToolReject : undefined}
+                      />
+                    );
+                  })}
 
                 {/* Render pending diffs after the last assistant message */}
                 {message.role === 'assistant' &&
@@ -297,6 +308,25 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
             {/* Plan mode card -- shown when session has an active plan */}
             {activePlan && (
               <PlanModeCard sessionId={sessionId} plan={activePlan} />
+            )}
+
+            {/* Review Changes banner -- shown when agent has a worktree and is idle */}
+            {hasWorktree && status === 'idle' && (
+              <div className="mx-2 my-1.5 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs">
+                  <GitMerge className="size-3.5 text-primary" />
+                  <span className="text-muted-foreground">
+                    Changes on <span className="font-mono text-foreground">{worktreeBranch}</span>
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => useAppStore.getState().showWorktreeMerge(sessionId)}
+                >
+                  Review Changes
+                </Button>
+              </div>
             )}
 
             {/* Working indicator -- shown when agent is processing but no text yet */}

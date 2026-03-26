@@ -120,6 +120,7 @@ export interface IpcEventChannels {
   'agent:stream': { sessionId: string; events: StreamEvent[] };
   'agent:tool-request': { sessionId: string; toolCall: { id: string; name: string; args: Record<string, unknown> } };
   'agent:status': { sessionId: string; status: string; error?: string };
+  'agent:worktree-created': { sessionId: string; branchName: string; worktreePath: string };
 
   // Git events
   'git:status-changed': { projectPath: string };

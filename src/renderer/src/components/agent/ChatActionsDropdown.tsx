@@ -31,9 +31,22 @@ export function ChatActionsDropdown({ sessionId, onOpenModelPicker }: ChatAction
   if (!session) return null;
 
   const handleClear = () => {
-    const { providerId, modelId, systemPrompt, projectId } = session;
+    const store = useAppStore.getState();
+    const { providerId, modelId, systemPrompt, projectId, canvasNodeId } = session;
+    // Remove old canvas node
+    if (canvasNodeId) {
+      store.removeNode(canvasNodeId);
+    }
     removeAgentSession(sessionId);
     const newId = createAgentSession({ providerId, modelId, systemPrompt, projectId });
+    // Create new canvas node
+    if (projectId) {
+      const nodeId = store.addNodeToIsolate('agent', projectId, {
+        sessionId: newId,
+        label: 'Agent',
+      });
+      store.updateAgentSession(newId, { canvasNodeId: nodeId });
+    }
     setSidebarActiveAgentId(newId);
     toast.success('Conversation cleared');
   };

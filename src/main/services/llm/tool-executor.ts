@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'fs/promises';
 import { resolve, normalize } from 'path';
-import type { WebContents } from 'electron';
+import { BrowserWindow, type WebContents } from 'electron';
 import { isMcpTool, executeMcpTool } from '../mcp/mcp-tool-bridge';
 import { createAgentWorktree, getActiveWorktree } from '../git-worktree.service';
 
@@ -59,6 +59,19 @@ async function ensureWorktree(context: ToolContext): Promise<string | undefined>
 
   const wt = await createAgentWorktree(roots[0], context.sessionId);
   context.worktreePath = wt;
+
+  // Notify renderer that a worktree was created so it can show review UI
+  const wtInfo = getActiveWorktree(context.sessionId);
+  if (wtInfo) {
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('agent:worktree-created', {
+        sessionId: context.sessionId,
+        branchName: wtInfo.branchName,
+        worktreePath: wtInfo.worktreePath,
+      });
+    }
+  }
+
   return wt;
 }
 

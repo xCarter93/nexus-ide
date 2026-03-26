@@ -36,12 +36,21 @@ export const AgentSessionList: FC<AgentSessionListProps> = ({ projectId, onNeedS
       .invoke('credentials:get', 'api-key:anthropic')
       .then((key) => {
         if (key) {
-          const id = store.createAgentSession({
+          const sessionId = store.createAgentSession({
             providerId: 'anthropic',
             modelId: 'claude-sonnet-4-6',
             projectId,
           });
-          store.setSidebarActiveAgentId(id);
+          // Create a canvas agent node inside the project isolate
+          if (projectId) {
+            const nodeId = store.addNodeToIsolate('agent', projectId, {
+              sessionId,
+              label: 'Agent',
+            });
+            // Store the canvas node ID on the session for cleanup
+            store.updateAgentSession(sessionId, { canvasNodeId: nodeId });
+          }
+          store.setSidebarActiveAgentId(sessionId);
         } else {
           onNeedSettings?.();
         }
@@ -53,6 +62,11 @@ export const AgentSessionList: FC<AgentSessionListProps> = ({ projectId, onNeedS
     (e: React.MouseEvent, id: string) => {
       e.stopPropagation();
       const store = useAppStore.getState();
+      // Remove the corresponding canvas node if it exists
+      const session = store.agentSessions[id];
+      if (session?.canvasNodeId) {
+        store.removeNode(session.canvasNodeId);
+      }
       store.removeAgentSession(id);
       if (activeId === id) {
         const remaining = filteredSessions.filter((s) => s.id !== id);

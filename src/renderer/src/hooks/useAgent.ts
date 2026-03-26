@@ -196,7 +196,9 @@ function _sendRawMessage(
   };
   store.appendAgentMessage(sessionId, userMessage);
 
-  const allMessages = [...store.agentSessions[sessionId].messages];
+  // Re-read state after mutation — Zustand creates a new state object on each update,
+  // so the `store` snapshot above is stale after appendAgentMessage.
+  const allMessages = [...useAppStore.getState().agentSessions[sessionId].messages];
   const ipcMessages = allMessages.map((m) => ({
     role: m.role,
     content: m.content,
@@ -386,10 +388,28 @@ export function useAgentStream(sessionId: string): void {
       store().transitionAgentStatus(sessionId, status, payload.error ? { error: payload.error } : undefined);
     });
 
+    // Worktree creation notifications
+    const unsubWorktree = window.nexus.on('agent:worktree-created', (payload) => {
+      if (payload.sessionId !== sessionId) return;
+      store().updateAgentSession(sessionId, {} as never); // trigger re-render
+      // Set worktreeBranch on the session
+      useAppStore.setState((s) => {
+        const sess = s.agentSessions[sessionId];
+        if (!sess) return {};
+        return {
+          agentSessions: {
+            ...s.agentSessions,
+            [sessionId]: { ...sess, worktreeBranch: payload.branchName },
+          },
+        };
+      });
+    });
+
     return () => {
       unsubStream();
       unsubToolRequest();
       unsubStatus();
+      unsubWorktree();
     };
   }, [sessionId]);
 }

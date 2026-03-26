@@ -54,7 +54,7 @@ export const AgentSidebar: FC<AgentSidebarProps> = ({ projectId }) => {
   );
 
   return (
-    <div className="h-full flex flex-col bg-sidebar">
+    <div className="h-full flex flex-col bg-sidebar min-w-0 overflow-hidden">
       {/* Header */}
       <div className="h-9 flex items-center justify-between px-3 border-b border-border shrink-0">
         <span className="text-ide-heading font-medium">Agent</span>
