@@ -134,7 +134,23 @@ export function sendAgentMessage(sessionId: string, userInput: string, opts?: { 
 
   // In plan mode, disable tools so agent only generates text
   const tools = isPlanModeActive ? [] : buildToolsFromConnectedNodes(connectedNodeIds, nodes);
-  const connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
+  let connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
+
+  // IDE-mode fallback: if no canvas node exists but session has a projectId,
+  // inject the project root directly so IDE-launched agents have project context
+  if (Object.keys(connectedNodeContexts.projectRoots).length === 0 && session.projectId) {
+    const project = store.openProjects.find((p) => p.id === session.projectId);
+    if (project?.rootPath) {
+      connectedNodeContexts = {
+        ...connectedNodeContexts,
+        projectRoots: { ['ide-project']: project.rootPath },
+      };
+      // Also provide tools if not in plan mode
+      if (!isPlanModeActive && tools.length === 0) {
+        tools.push(...buildToolsForProjectId(session.projectId));
+      }
+    }
+  }
 
   console.log('[useAgent] connected nodes:', connectedNodeIds, 'tools:', tools.map(t => t.name), 'contexts:', connectedNodeContexts, 'planMode:', isPlanModeActive);
 
@@ -199,7 +215,21 @@ function _sendRawMessage(
     : [];
 
   const tools = opts.forceTools ? buildToolsFromConnectedNodes(connectedNodeIds, nodes) : [];
-  const connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
+  let connectedNodeContexts = buildConnectedNodeContexts(connectedNodeIds, nodes, edges);
+
+  // IDE-mode fallback: same as sendAgentMessage
+  if (Object.keys(connectedNodeContexts.projectRoots).length === 0 && session.projectId) {
+    const project = store.openProjects.find((p) => p.id === session.projectId);
+    if (project?.rootPath) {
+      connectedNodeContexts = {
+        ...connectedNodeContexts,
+        projectRoots: { ['ide-project']: project.rootPath },
+      };
+      if (opts.forceTools && tools.length === 0) {
+        tools.push(...buildToolsForProjectId(session.projectId));
+      }
+    }
+  }
 
   store.transitionAgentStatus(sessionId, 'streaming');
   const controller = new AbortController();
@@ -453,6 +483,49 @@ export function buildToolsFromConnectedNodes(
   }
 
   return tools;
+}
+
+/**
+ * Build file tools for a session that has a projectId but no canvas node.
+ * Used by IDE-mode agents that don't have canvas edges for context.
+ */
+function buildToolsForProjectId(_projectId: string): ToolDefinition[] {
+  return [
+    {
+      name: 'list_files',
+      description: 'List files in a directory',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Directory path to list' },
+        },
+        required: ['path'],
+      },
+    },
+    {
+      name: 'read_file',
+      description: 'Read the contents of a file',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'File path to read' },
+        },
+        required: ['path'],
+      },
+    },
+    {
+      name: 'write_file',
+      description: 'Write content to a file',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'File path to write' },
+          content: { type: 'string', description: 'Content to write' },
+        },
+        required: ['path', 'content'],
+      },
+    },
+  ];
 }
 
 // ── Hydration & persistence ───────────────────────────────────────────────
