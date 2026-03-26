@@ -10,6 +10,7 @@ import { AgentSidebar } from './AgentSidebar';
 import { NodeTray } from './NodeTray';
 import { EditorArea } from '@renderer/components/editor/EditorArea';
 import { TerminalPanel } from '@renderer/components/terminal/TerminalPanel';
+import { WorktreeMerge } from '@renderer/components/agent/WorktreeMerge';
 
 interface IDELayoutProps {
   projectId: string;
@@ -70,6 +71,7 @@ export const IDELayout: FC<IDELayoutProps> = ({ projectId }) => {
         )}
       </ResizablePanelGroup>
       <NodeTray projectId={projectId} />
+      <WorktreeMerge />
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { type NodeProps, Handle, Position } from '@xyflow/react';
-import { Bot, Minimize2, MoreHorizontal, Pencil, PanelRight, Trash2 } from 'lucide-react';
+import { Bot, GitBranch, Minimize2, MoreHorizontal, Pencil, PanelRight, Trash2 } from 'lucide-react';
 import { memo, useState, useCallback, useRef, useEffect } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { AgentChat } from '@renderer/components/agent/AgentChat';
@@ -65,6 +65,8 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
   // Derive active tool name from pending tool calls for status text
   const pendingToolName = session?.pendingToolCalls?.find((tc) => tc.status === 'pending')?.name;
   const queueLength = session?.messageQueue?.length ?? 0;
+  const worktreeBranch = session?.worktreeBranch ?? null;
+  const hasWorktree = !!worktreeBranch;
 
   // Active state for pulsing border animation
   const isActive = status === 'streaming' || status === 'tool_executing';
@@ -249,7 +251,7 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
   // Compact card (default)
   return (
     <div
-      className={`w-[200px] h-[80px] rounded-[var(--radius)] border border-border overflow-hidden flex flex-col ${selectedClass}`}
+      className={`w-[200px] ${hasWorktree && status === 'idle' ? 'min-h-[80px]' : 'h-[80px]'} rounded-[var(--radius)] border border-border overflow-hidden flex flex-col ${selectedClass}`}
       style={isActive ? { animation: 'agent-pulse 1.5s ease-out infinite' } : undefined}
     >
       {/* Header */}
@@ -270,13 +272,33 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
 
       {/* Body - click to expand */}
       <div
-        className="bg-card px-2 py-2 flex-1 flex items-center cursor-pointer nodrag nowheel"
+        className="bg-card px-2 py-1.5 flex-1 flex flex-col justify-center gap-0.5 cursor-pointer nodrag nowheel"
         onClick={handleExpand}
       >
         <span className="text-ide-label text-muted-foreground truncate">
           {statusBodyText(status, modelId, error, pendingToolName, queueLength)}
         </span>
+        {hasWorktree && (
+          <div className="flex items-center gap-1">
+            <GitBranch className="h-2.5 w-2.5 text-muted-foreground/60" />
+            <span className="text-[10px] text-muted-foreground/60 truncate">{worktreeBranch}</span>
+          </div>
+        )}
       </div>
+
+      {hasWorktree && status === 'idle' && (
+        <div className="bg-card px-2 pb-1.5 shrink-0">
+          <button
+            className="w-full text-[10px] text-primary hover:text-primary/80 font-medium py-0.5 rounded hover:bg-primary/10 transition-colors"
+            onClick={(e) => {
+              e.stopPropagation();
+              useAppStore.getState().showWorktreeMerge(sessionId);
+            }}
+          >
+            Review Changes
+          </button>
+        </div>
+      )}
 
       {handleComponents}
     </div>
