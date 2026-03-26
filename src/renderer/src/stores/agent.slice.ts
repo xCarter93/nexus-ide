@@ -16,6 +16,7 @@ export interface AgentSlice {
   sidebarActiveAgentId: string | null;
   agentSidebarVisible: boolean;
   activeDiffTabs: { sessionId: string; diffId: string }[];
+  worktreeMergeSessionId: string | null;
 
   // Actions
   createAgentSession: (config: {
@@ -76,6 +77,10 @@ export interface AgentSlice {
   // Edit actions
   editAndResend: (sessionId: string, messageIndex: number, newText: string) => void;
 
+  // Worktree merge actions
+  showWorktreeMerge: (sessionId: string) => void;
+  hideWorktreeMerge: () => void;
+
   // Plan mode actions
   togglePlanMode: (sessionId: string) => void;
   updatePlanStatus: (sessionId: string, status: 'pending' | 'approved' | 'rejected' | 'executing' | 'completed') => void;
@@ -87,6 +92,7 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
   sidebarActiveAgentId: null,
   agentSidebarVisible: false,
   activeDiffTabs: [],
+  worktreeMergeSessionId: null,
 
   createAgentSession: (config) => {
     const sessionId = nanoid();
@@ -480,6 +486,11 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
         },
       };
     }),
+
+  // ── Worktree merge actions ───────────────────────────────────────────
+
+  showWorktreeMerge: (sessionId) => set({ worktreeMergeSessionId: sessionId }),
+  hideWorktreeMerge: () => set({ worktreeMergeSessionId: null }),
 
   // ── Plan mode actions ──────────────────────────────────────────────────
 
