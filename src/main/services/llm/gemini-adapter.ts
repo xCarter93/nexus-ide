@@ -59,7 +59,7 @@ export class GeminiAdapter implements ProviderAdapter {
     const functionDeclarations = tools && tools.length > 0 ? tools : undefined;
 
     try {
-      const response = await ai.models.generateContentStream({
+      const stream = await ai.models.generateContentStream({
         model: request.model,
         contents: toGeminiContents(request.messages),
         config: {
@@ -71,10 +71,17 @@ export class GeminiAdapter implements ProviderAdapter {
         },
       });
 
-      for await (const chunk of response) {
+      let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
+
+      for await (const chunk of stream) {
         // Check abort signal each iteration
         if (signal.aborted) {
           break;
+        }
+
+        // Track usage from the last chunk (cumulative in Gemini streams)
+        if (chunk.usageMetadata) {
+          lastUsage = chunk.usageMetadata;
         }
 
         // Text content
@@ -101,13 +108,12 @@ export class GeminiAdapter implements ProviderAdapter {
         }
       }
 
-      // Emit message_end with usage metadata
-      const usage = response.usageMetadata;
+      // Emit message_end with usage from last chunk
       onEvent({
         type: 'message_end',
         usage: {
-          inputTokens: usage?.promptTokenCount ?? 0,
-          outputTokens: usage?.candidatesTokenCount ?? 0,
+          inputTokens: lastUsage?.promptTokenCount ?? 0,
+          outputTokens: lastUsage?.candidatesTokenCount ?? 0,
         },
       });
     } catch (err: unknown) {

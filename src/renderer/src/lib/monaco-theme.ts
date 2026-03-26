@@ -6,7 +6,6 @@ export function registerNexusTheme(): void {
   monaco.editor.defineTheme('nexus-dark', {
     base: 'vs-dark',
     inherit: true,
-    semanticHighlighting: true,
     rules: [
       { token: 'tag', foreground: '00b4d8' },
       { token: 'tag.html', foreground: '00b4d8' },
