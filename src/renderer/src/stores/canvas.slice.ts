@@ -35,6 +35,10 @@ export interface CanvasSlice {
   setViewport: (viewport: { x: number; y: number; zoom: number }) => void;
   setNodes: (nodes: Node[]) => void;
   setEdges: (edges: Edge[]) => void;
+
+  // Orchestration panel
+  orchestrationPanelAgentId: string | null;
+  setOrchestrationPanelAgentId: (id: string | null) => void;
 }
 
 /**
@@ -383,4 +387,8 @@ export const createCanvasSlice: StateCreator<AppStore, [], [], CanvasSlice> = (s
   setViewport: (viewport) => set({ viewport }),
   setNodes: (nodes) => set({ nodes }),
   setEdges: (edges) => set({ edges }),
+
+  // Orchestration panel
+  orchestrationPanelAgentId: null,
+  setOrchestrationPanelAgentId: (id) => set({ orchestrationPanelAgentId: id }),
 });
