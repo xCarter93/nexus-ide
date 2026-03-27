@@ -13,6 +13,7 @@ import {
   getActiveWorktree,
   cleanupOrphanedWorktrees,
 } from '../services/git-worktree.service';
+import { loadAgentDefinitions } from '../services/llm/agent-definitions';
 
 // Active stream abort controllers keyed by sessionId
 const activeStreams = new Map<string, AbortController>();
@@ -295,9 +296,8 @@ export function registerAgentHandlers(
     _agentSessionStore.setSessionMode(sessionId, mode);
   });
 
-  ipcMain.handle('agent:load-definitions', async (_event, _projectPath?: string) => {
-    // TODO: Wire to agent-definitions.ts in Plan 04
-    return [];
+  ipcMain.handle('agent:load-definitions', async (_event, projectPath?: string) => {
+    return loadAgentDefinitions(projectPath);
   });
 
   // Clean up orphaned worktrees on startup

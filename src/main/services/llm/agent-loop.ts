@@ -9,6 +9,7 @@ import { executeToolCall } from './tool-executor';
 import { getAllToolDefinitions } from './tool-definitions';
 import { getOrCreateSession, removeSession } from './session-manager';
 import { categorizeError, isRetryable, getRetryDelay, getMaxRetries, getErrorMessage } from './error-handler';
+import { createRollbackCheckpoint } from './rollback';
 import type { AgentSessionStore } from '../agent-session-store';
 
 const MAX_ITERATIONS = 10;
@@ -185,6 +186,14 @@ export async function runAgentLoop(params: {
         if (signal.aborted) {
           // User-initiated abort -- save partial and exit
           await savePartialMessage(sessionId, accumulatedContent, partialUsage, agentSessionStore);
+          // Create checkpoint on abort if worktree exists and we have content
+          if (toolContext.worktreePath && accumulatedContent.trim()) {
+            try {
+              await createRollbackCheckpoint(toolContext.worktreePath, `abort-${sessionId}-${Date.now()}`);
+            } catch (err) {
+              console.warn('[agent-loop] Failed to create abort checkpoint:', err);
+            }
+          }
           return;
         }
 
@@ -215,6 +224,14 @@ export async function runAgentLoop(params: {
 
         // Save partial content on error
         await savePartialMessage(sessionId, accumulatedContent, partialUsage, agentSessionStore);
+        // Create checkpoint on error if worktree exists and we have content
+        if (toolContext.worktreePath && accumulatedContent.trim()) {
+          try {
+            await createRollbackCheckpoint(toolContext.worktreePath, `error-${sessionId}-${Date.now()}`);
+          } catch (err) {
+            console.warn('[agent-loop] Failed to create error checkpoint:', err);
+          }
+        }
 
         // Emit categorized error
         onEvent({
@@ -255,6 +272,16 @@ export async function runAgentLoop(params: {
         // Persist SDK session ID for resume
         if (turnMetadata.sdkSessionId) {
           agentSessionStore.updateSdkSessionId(sessionId, turnMetadata.sdkSessionId);
+        }
+
+        // Create rollback checkpoint if the session has a worktree
+        if (toolContext.worktreePath && turnMetadata.sdkMessageUuid) {
+          try {
+            await createRollbackCheckpoint(toolContext.worktreePath, turnMetadata.sdkMessageUuid);
+          } catch (err) {
+            console.warn('[agent-loop] Failed to create rollback checkpoint:', err);
+            // Non-fatal -- don't fail the stream completion
+          }
         }
 
         // NOW emit to renderer (deferred)
