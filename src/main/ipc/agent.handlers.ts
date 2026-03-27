@@ -132,7 +132,7 @@ export function registerAgentHandlers(
 
       console.log('[agent] API key found, starting agentic loop...');
 
-      // Cancel any existing stream for this session
+      // Track active stream (for cancel-stream handler)
       activeStreams.get(sessionId)?.abort();
 
       const controller = new AbortController();
@@ -168,7 +168,6 @@ export function registerAgentHandlers(
           toolContext,
           webContents: sender,
           agentSessionStore: _agentSessionStore,
-          signal: controller.signal,
           onEvent: (streamEvent) => {
             console.log('[agent] stream event:', streamEvent.type);
             batchedSend(sessionId, streamEvent, sender);
