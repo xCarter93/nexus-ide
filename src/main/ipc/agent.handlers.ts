@@ -1,9 +1,10 @@
 import { ipcMain, BrowserWindow } from 'electron';
-import type { StreamEvent, AgentSessionMeta, AgentMessage } from '@nexus-ide/shared';
+import type { StreamEvent, AgentSessionMeta, AgentMessage, AgentMode } from '@nexus-ide/shared';
 import type { CredentialStore } from '../services/safe-storage';
 import type { AgentSessionStore } from '../services/agent-session-store';
 import { getAdapter } from '../services/llm/provider-adapter';
 import { runAgentLoop, resolveToolResult, cleanupAgentLoop } from '../services/llm/agent-loop';
+import { abortSession } from '../services/llm/session-manager';
 import type { ToolContext } from '../services/llm/tool-executor';
 import {
   mergeWorktreeBack,
@@ -282,6 +283,23 @@ export function registerAgentHandlers(
     return getWorktreeDiff(sessionId);
   });
 
+  // --- Session lifecycle ---
+
+  ipcMain.handle('agent:abort-session', async (_event, sessionId: string) => {
+    const aborted = abortSession(sessionId);
+    return { aborted };
+  });
+
+  ipcMain.handle('agent:set-mode', async (_event, sessionId: string, mode: AgentMode) => {
+    // Update mode in session store -- enforcement happens in agent-loop.ts
+    _agentSessionStore.setSessionMode(sessionId, mode);
+  });
+
+  ipcMain.handle('agent:load-definitions', async (_event, _projectPath?: string) => {
+    // TODO: Wire to agent-definitions.ts in Plan 04
+    return [];
+  });
+
   // Clean up orphaned worktrees on startup
   cleanupOrphanedWorktrees().catch((err) =>
     console.error('[agent] Failed to cleanup orphaned worktrees:', err),
@@ -318,4 +336,7 @@ export function cleanupAgentHandlers(): void {
   ipcMain.removeHandler('agent:merge-worktree');
   ipcMain.removeHandler('agent:discard-worktree');
   ipcMain.removeHandler('agent:worktree-diff');
+  ipcMain.removeHandler('agent:abort-session');
+  ipcMain.removeHandler('agent:set-mode');
+  ipcMain.removeHandler('agent:load-definitions');
 }

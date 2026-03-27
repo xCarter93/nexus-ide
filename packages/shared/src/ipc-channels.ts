@@ -3,7 +3,7 @@
 // TypeScript enforces correctness at all three points.
 
 import type { FileEntry, FileStat, WatchEvent } from './types/filesystem';
-import type { AgentSessionMeta, AgentMessage, ModelInfo, StreamEvent } from './types/agent';
+import type { AgentSessionMeta, AgentMessage, AgentDefinition, AgentMode, ModelInfo, StreamEvent } from './types/agent';
 import type { GitStatus, BranchInfo, CommitInfo, FileDiffContents } from './types/git';
 import type { McpServerConfig, McpServerInfo, McpServerStatus, McpToolInfo } from './types/mcp';
 import type { SearchOptions, SearchMatch, Replacement } from './types/search';
@@ -65,6 +65,9 @@ export interface IpcInvokeChannels {
   'agent:merge-worktree': { args: [sessionId: string]; return: void };
   'agent:discard-worktree': { args: [sessionId: string]; return: void };
   'agent:worktree-diff': { args: [sessionId: string]; return: { files: { path: string; original: string; modified: string; status: string }[] } };
+  'agent:abort-session': { args: [sessionId: string]; return: { aborted: boolean } };
+  'agent:set-mode': { args: [sessionId: string, mode: AgentMode]; return: void };
+  'agent:load-definitions': { args: [projectPath?: string]; return: AgentDefinition[] };
 
   // Git operations
   'git:is-repo': { args: [projectPath: string]; return: boolean };

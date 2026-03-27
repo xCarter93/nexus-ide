@@ -258,6 +258,12 @@ export class AgentSessionStore {
     `).run(sessionId);
   }
 
+  setSessionMode(sessionId: string, mode: AgentMode): void {
+    this.db.prepare(`
+      UPDATE agent_sessions SET mode = ?, updated_at = unixepoch() WHERE id = ?
+    `).run(mode, sessionId);
+  }
+
   close(): void {
     this.db.close();
   }
