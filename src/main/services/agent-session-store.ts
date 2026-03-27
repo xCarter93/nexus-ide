@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { app } from 'electron';
 import { join } from 'path';
-import type { AgentSessionMeta, AgentMessage } from '@nexus-ide/shared';
+import type { AgentSessionMeta, AgentMessage, MessageMetadata, AgentMode } from '@nexus-ide/shared';
 
 export class AgentSessionStore {
   private db: Database.Database;
@@ -55,18 +55,51 @@ export class AgentSessionStore {
 
     // Enable foreign keys for CASCADE deletes
     this.db.pragma('foreign_keys = ON');
+
+    // Schema migration: add columns for agent orchestration (Phase 06.2)
+    const migrations = [
+      'ALTER TABLE agent_sessions ADD COLUMN sdk_session_id TEXT',
+      "ALTER TABLE agent_sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'agent'",
+      'ALTER TABLE agent_sessions ADD COLUMN total_input_tokens INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE agent_sessions ADD COLUMN total_output_tokens INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE agent_sessions ADD COLUMN base_branch TEXT',
+      'ALTER TABLE agent_sessions ADD COLUMN pr_url TEXT',
+      'ALTER TABLE agent_messages ADD COLUMN sdk_message_uuid TEXT',
+      'ALTER TABLE agent_messages ADD COLUMN metadata TEXT',
+    ];
+
+    for (const migration of migrations) {
+      try {
+        this.db.exec(migration);
+      } catch {
+        // Column already exists -- ignore
+      }
+    }
   }
 
-  saveSession(meta: AgentSessionMeta): void {
+  saveSession(meta: AgentSessionMeta & {
+    sdkSessionId?: string;
+    mode?: AgentMode;
+    totalInputTokens?: number;
+    totalOutputTokens?: number;
+    baseBranch?: string;
+    prUrl?: string;
+  }): void {
     this.db.prepare(`
-      INSERT INTO agent_sessions (id, provider_id, model_id, title, project_id, canvas_node_id, created_at, updated_at)
-      VALUES (@id, @providerId, @modelId, @title, @projectId, @canvasNodeId, @createdAt, @updatedAt)
+      INSERT INTO agent_sessions (id, provider_id, model_id, title, project_id, canvas_node_id, sdk_session_id, mode, total_input_tokens, total_output_tokens, base_branch, pr_url, created_at, updated_at)
+      VALUES (@id, @providerId, @modelId, @title, @projectId, @canvasNodeId, @sdkSessionId, @mode, @totalInputTokens, @totalOutputTokens, @baseBranch, @prUrl, @createdAt, @updatedAt)
       ON CONFLICT(id) DO UPDATE SET
         provider_id = @providerId,
         model_id = @modelId,
         title = @title,
         project_id = @projectId,
         canvas_node_id = @canvasNodeId,
+        sdk_session_id = @sdkSessionId,
+        mode = @mode,
+        total_input_tokens = @totalInputTokens,
+        total_output_tokens = @totalOutputTokens,
+        base_branch = @baseBranch,
+        pr_url = @prUrl,
         updated_at = @updatedAt
     `).run({
       id: meta.id,
@@ -75,6 +108,12 @@ export class AgentSessionStore {
       title: meta.title,
       projectId: meta.projectId ?? null,
       canvasNodeId: meta.canvasNodeId ?? null,
+      sdkSessionId: meta.sdkSessionId ?? null,
+      mode: meta.mode ?? 'agent',
+      totalInputTokens: meta.totalInputTokens ?? 0,
+      totalOutputTokens: meta.totalOutputTokens ?? 0,
+      baseBranch: meta.baseBranch ?? null,
+      prUrl: meta.prUrl ?? null,
       createdAt: meta.createdAt,
       updatedAt: meta.updatedAt,
     });
@@ -84,9 +123,16 @@ export class AgentSessionStore {
     this.db.prepare('DELETE FROM agent_sessions WHERE id = ?').run(id);
   }
 
-  listSessions(): AgentSessionMeta[] {
+  listSessions(): (AgentSessionMeta & {
+    sdkSessionId?: string;
+    mode: AgentMode;
+    totalInputTokens: number;
+    totalOutputTokens: number;
+    baseBranch?: string;
+    prUrl?: string;
+  })[] {
     const rows = this.db.prepare(
-      'SELECT id, provider_id, model_id, title, project_id, canvas_node_id, created_at, updated_at FROM agent_sessions ORDER BY updated_at DESC'
+      'SELECT id, provider_id, model_id, title, project_id, canvas_node_id, sdk_session_id, mode, total_input_tokens, total_output_tokens, base_branch, pr_url, created_at, updated_at FROM agent_sessions ORDER BY updated_at DESC'
     ).all() as Array<{
       id: string;
       provider_id: string;
@@ -94,6 +140,12 @@ export class AgentSessionStore {
       title: string;
       project_id: string | null;
       canvas_node_id: string | null;
+      sdk_session_id: string | null;
+      mode: string;
+      total_input_tokens: number;
+      total_output_tokens: number;
+      base_branch: string | null;
+      pr_url: string | null;
       created_at: number;
       updated_at: number;
     }>;
@@ -106,6 +158,12 @@ export class AgentSessionStore {
       status: 'idle' as const,
       projectId: row.project_id ?? undefined,
       canvasNodeId: row.canvas_node_id ?? undefined,
+      sdkSessionId: row.sdk_session_id ?? undefined,
+      mode: (row.mode as AgentMode) ?? 'agent',
+      totalInputTokens: row.total_input_tokens ?? 0,
+      totalOutputTokens: row.total_output_tokens ?? 0,
+      baseBranch: row.base_branch ?? undefined,
+      prUrl: row.pr_url ?? undefined,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -113,8 +171,8 @@ export class AgentSessionStore {
 
   saveMessage(sessionId: string, message: AgentMessage): void {
     this.db.prepare(`
-      INSERT INTO agent_messages (id, session_id, role, content, tool_call_id, tool_name, tool_args, token_count, created_at)
-      VALUES (@id, @sessionId, @role, @content, @toolCallId, @toolName, @toolArgs, @tokenCount, @createdAt)
+      INSERT INTO agent_messages (id, session_id, role, content, tool_call_id, tool_name, tool_args, token_count, sdk_message_uuid, metadata, created_at)
+      VALUES (@id, @sessionId, @role, @content, @toolCallId, @toolName, @toolArgs, @tokenCount, @sdkMessageUuid, @metadata, @createdAt)
     `).run({
       id: message.id,
       sessionId,
@@ -124,13 +182,15 @@ export class AgentSessionStore {
       toolName: message.toolName ?? null,
       toolArgs: message.toolArgs ?? null,
       tokenCount: message.tokenCount ?? null,
+      sdkMessageUuid: message.sdkMessageUuid ?? null,
+      metadata: message.metadata ? JSON.stringify(message.metadata) : null,
       createdAt: message.timestamp,
     });
   }
 
   loadMessages(sessionId: string): AgentMessage[] {
     const rows = this.db.prepare(
-      'SELECT id, role, content, tool_call_id, tool_name, tool_args, token_count, created_at FROM agent_messages WHERE session_id = ? ORDER BY created_at ASC'
+      'SELECT id, role, content, tool_call_id, tool_name, tool_args, token_count, sdk_message_uuid, metadata, created_at FROM agent_messages WHERE session_id = ? ORDER BY created_at ASC'
     ).all(sessionId) as Array<{
       id: string;
       role: 'user' | 'assistant' | 'system' | 'tool_result';
@@ -139,6 +199,8 @@ export class AgentSessionStore {
       tool_name: string | null;
       tool_args: string | null;
       token_count: number | null;
+      sdk_message_uuid: string | null;
+      metadata: string | null;
       created_at: number;
     }>;
 
@@ -150,6 +212,8 @@ export class AgentSessionStore {
       toolName: row.tool_name ?? undefined,
       toolArgs: row.tool_args ?? undefined,
       tokenCount: row.token_count ?? undefined,
+      sdkMessageUuid: row.sdk_message_uuid ?? undefined,
+      metadata: row.metadata ? JSON.parse(row.metadata) as MessageMetadata : undefined,
       timestamp: row.created_at,
     }));
   }
@@ -170,6 +234,28 @@ export class AgentSessionStore {
       }
     });
     transaction(patterns);
+  }
+
+  updateSessionTokens(sessionId: string, inputTokens: number, outputTokens: number): void {
+    this.db.prepare(`
+      UPDATE agent_sessions
+      SET total_input_tokens = total_input_tokens + ?,
+          total_output_tokens = total_output_tokens + ?,
+          updated_at = unixepoch()
+      WHERE id = ?
+    `).run(inputTokens, outputTokens, sessionId);
+  }
+
+  updateSdkSessionId(sessionId: string, sdkSessionId: string): void {
+    this.db.prepare(`
+      UPDATE agent_sessions SET sdk_session_id = ?, updated_at = unixepoch() WHERE id = ?
+    `).run(sdkSessionId, sessionId);
+  }
+
+  clearSdkSessionId(sessionId: string): void {
+    this.db.prepare(`
+      UPDATE agent_sessions SET sdk_session_id = NULL, updated_at = unixepoch() WHERE id = ?
+    `).run(sessionId);
   }
 
   close(): void {
