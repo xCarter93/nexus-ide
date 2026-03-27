@@ -5,6 +5,8 @@ import type {
   AgentSession,
   AgentMessage,
   AgentStatus,
+  AgentMode,
+  AgentChangedFile,
   PendingToolCall,
   PendingDiff,
   QueueItem,
@@ -80,6 +82,11 @@ export interface AgentSlice {
   // Worktree merge actions
   showWorktreeMerge: (sessionId: string) => void;
   hideWorktreeMerge: () => void;
+
+  // Changed files / token / mode actions
+  updateChangedFiles: (sessionId: string, files: AgentChangedFile[]) => void;
+  updateTokenCounts: (sessionId: string, inputTokens: number, outputTokens: number) => void;
+  setSessionMode: (sessionId: string, mode: AgentMode) => void;
 
   // Plan mode actions
   togglePlanMode: (sessionId: string) => void;
@@ -495,6 +502,49 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
 
   showWorktreeMerge: (sessionId) => set({ worktreeMergeSessionId: sessionId }),
   hideWorktreeMerge: () => set({ worktreeMergeSessionId: null }),
+
+  // ── Changed files / token / mode actions ─────────────────────────────
+
+  updateChangedFiles: (sessionId, files) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: { ...session, changedFiles: files, updatedAt: Date.now() },
+        },
+      };
+    }),
+
+  updateTokenCounts: (sessionId, inputTokens, outputTokens) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            totalInputTokens: (session.totalInputTokens ?? 0) + inputTokens,
+            totalOutputTokens: (session.totalOutputTokens ?? 0) + outputTokens,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }),
+
+  setSessionMode: (sessionId, mode) =>
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: { ...session, mode, updatedAt: Date.now() },
+        },
+      };
+    }),
 
   // ── Plan mode actions ──────────────────────────────────────────────────
 
