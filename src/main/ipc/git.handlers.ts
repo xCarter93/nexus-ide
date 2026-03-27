@@ -16,6 +16,7 @@ import {
   getLog,
   getDiff,
   undoLastAction,
+  getCommitDiff,
 } from '../services/git.service';
 import {
   startGitWatcher,
@@ -161,6 +162,14 @@ export function registerGitHandlers(): void {
     }
   });
 
+  ipcMain.handle('git:commit-diff', async (_event, projectPath: string, commitHash: string) => {
+    try {
+      return await getCommitDiff(projectPath, commitHash);
+    } catch (err) {
+      throw new Error(`commit-diff failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  });
+
   // --- Watcher management ---
 
   ipcMain.handle('git:watch', async (_event, projectPath: string) => {
@@ -213,6 +222,7 @@ export function cleanupGitHandlers(): void {
   ipcMain.removeHandler('git:diff');
   ipcMain.removeHandler('git:log');
   ipcMain.removeHandler('git:undo');
+  ipcMain.removeHandler('git:commit-diff');
   ipcMain.removeHandler('git:watch');
   ipcMain.removeHandler('git:unwatch');
 }

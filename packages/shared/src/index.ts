@@ -54,6 +54,8 @@ export type {
   BranchInfo,
   CommitInfo,
   FileDiffContents,
+  CommitFileDiff,
+  CommitDiffResult,
 } from './types/git';
 
 export type {

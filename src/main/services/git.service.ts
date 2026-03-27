@@ -1,5 +1,5 @@
 import simpleGit, { type SimpleGit } from 'simple-git';
-import type { GitStatus, ChangedFile, BranchInfo, CommitInfo, FileDiffContents, GitFileStatus } from '@nexus-ide/shared';
+import type { GitStatus, ChangedFile, BranchInfo, CommitInfo, FileDiffContents, GitFileStatus, CommitFileDiff, CommitDiffResult } from '@nexus-ide/shared';
 import { readFile } from 'fs/promises';
 import { extname, isAbsolute, join, relative } from 'path';
 
@@ -356,6 +356,29 @@ export async function getDiff(projectPath: string, filePath: string): Promise<Fi
       modified,
       language: detectLanguage(filePath),
     };
+  });
+}
+
+export async function getCommitDiff(projectPath: string, commitHash: string): Promise<CommitDiffResult> {
+  return withGitLock(projectPath, async () => {
+    const git = createGitInstance(projectPath);
+    // Get commit message
+    const message = (await git.raw(['log', '-1', '--format=%s', commitHash])).trim();
+    // Get list of changed files with status
+    const diffSummary = await git.diffSummary([`${commitHash}~1`, commitHash]);
+    const files: CommitFileDiff[] = [];
+    for (const file of diffSummary.files) {
+      const filePath = file.file;
+      let original = '';
+      let modified = '';
+      try { original = await git.show([`${commitHash}~1:${filePath}`]); } catch { /* new file */ }
+      try { modified = await git.show([`${commitHash}:${filePath}`]); } catch { /* deleted file */ }
+      const lang = detectLanguage(filePath);
+      const insertions = 'insertions' in file ? file.insertions : 0;
+      const status = insertions > 0 && !original ? 'added' as const : !modified ? 'deleted' as const : 'modified' as const;
+      files.push({ filePath, original, modified, language: lang, status });
+    }
+    return { hash: commitHash, message, files };
   });
 }
 

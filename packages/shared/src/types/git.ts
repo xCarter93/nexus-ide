@@ -36,3 +36,17 @@ export interface FileDiffContents {
   modified: string; // working tree version
   language: string; // Monaco language ID
 }
+
+export interface CommitFileDiff {
+  filePath: string;
+  original: string;
+  modified: string;
+  language: string;
+  status: 'added' | 'modified' | 'deleted';
+}
+
+export interface CommitDiffResult {
+  hash: string;
+  message: string;
+  files: CommitFileDiff[];
+}

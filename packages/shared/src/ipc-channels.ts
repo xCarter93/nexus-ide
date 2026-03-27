@@ -4,7 +4,7 @@
 
 import type { FileEntry, FileStat, WatchEvent } from './types/filesystem';
 import type { AgentSessionMeta, AgentMessage, AgentDefinition, AgentMode, ModelInfo, StreamEvent } from './types/agent';
-import type { GitStatus, BranchInfo, CommitInfo, FileDiffContents } from './types/git';
+import type { GitStatus, BranchInfo, CommitInfo, FileDiffContents, CommitDiffResult } from './types/git';
 import type { McpServerConfig, McpServerInfo, McpServerStatus, McpToolInfo } from './types/mcp';
 import type { SearchOptions, SearchMatch, Replacement } from './types/search';
 
@@ -88,6 +88,10 @@ export interface IpcInvokeChannels {
   'git:undo': { args: [projectPath: string]; return: void };
   'git:watch': { args: [projectPath: string]; return: void };
   'git:unwatch': { args: [projectPath: string]; return: void };
+  'git:commit-diff': { args: [projectPath: string, commitHash: string]; return: CommitDiffResult };
+
+  // Shell operations
+  'shell:open-external': { args: [url: string]; return: void };
 
   // MCP operations
   'mcp:list-servers': { args: []; return: McpServerInfo[] };

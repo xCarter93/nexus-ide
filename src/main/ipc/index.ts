@@ -9,6 +9,7 @@ import { registerAgentHandlers, cleanupAgentHandlers } from './agent.handlers';
 import { registerMcpHandlers, cleanupMcpHandlers } from './mcp.handlers';
 import { registerGitHandlers, cleanupGitHandlers } from './git.handlers';
 import { registerSearchHandlers, cleanupSearchHandlers } from './search.handlers';
+import { registerShellHandlers, cleanupShellHandlers } from './shell.handlers';
 import { registerAdapter } from '../services/llm/provider-adapter';
 import { AnthropicAdapter } from '../services/llm/anthropic-adapter';
 import { OpenAIAdapter } from '../services/llm/openai-adapter';
@@ -45,9 +46,13 @@ export function registerAllHandlers(): void {
 
   // Register search handlers (ripgrep search, replace, cancel)
   registerSearchHandlers();
+
+  // Register shell handlers (open-external for browser URLs)
+  registerShellHandlers();
 }
 
 export function cleanupHandlers(): void {
+  cleanupShellHandlers();
   cleanupSearchHandlers();
   cleanupGitHandlers();
   cleanupMcpHandlers();
