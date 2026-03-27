@@ -28,6 +28,7 @@ export interface GitSlice {
   // Diff viewer state
   activeDiffTab: GitDiffTab | null;
   openGitDiffTab: (projectPath: string, filePath: string) => Promise<void>;
+  openCommitDiffTab: (projectPath: string, commitHash: string) => Promise<void>;
   closeGitDiffTab: () => void;
 
   // Conflict resolver state
@@ -87,6 +88,27 @@ export const createGitSlice: StateCreator<AppStore, [], [], GitSlice> = (set, ge
       });
     } catch (err) {
       console.error('Failed to open git diff tab:', err);
+    }
+  },
+
+  openCommitDiffTab: async (projectPath, commitHash) => {
+    try {
+      const result = await window.nexus.invoke('git:commit-diff', projectPath, commitHash);
+      if (result.files.length > 0) {
+        const first = result.files[0];
+        set({
+          activeDiffTab: {
+            projectPath,
+            filePath: first.filePath,
+            original: first.original,
+            modified: first.modified,
+            language: first.language,
+          },
+          activeConflictTab: null,
+        });
+      }
+    } catch (err) {
+      console.error('[git] Failed to load commit diff:', err);
     }
   },
 

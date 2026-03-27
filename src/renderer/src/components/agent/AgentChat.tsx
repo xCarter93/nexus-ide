@@ -216,7 +216,18 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                   </div>
                 ) : message.role === 'assistant' ? (
                   <div className="group relative">
-                    <AgentMessage message={message} />
+                    <AgentMessage
+                      message={message}
+                      onCommitClick={(hash) => {
+                        const project = useAppStore.getState().openProjects.find((p) => p.id === session.projectId);
+                        if (project) {
+                          useAppStore.getState().openCommitDiffTab(project.rootPath, hash);
+                        }
+                      }}
+                      onPrClick={(url) => {
+                        window.nexus.invoke('shell:open-external', url);
+                      }}
+                    />
                     {/* Fork button -- visible on hover */}
                     <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
                       <ChatFork sessionId={sessionId} messageIndex={index} />
@@ -305,6 +316,15 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                 }}
                 isStreaming
                 streamingContent={streamingContent}
+                onCommitClick={(hash) => {
+                  const project = useAppStore.getState().openProjects.find((p) => p.id === session.projectId);
+                  if (project) {
+                    useAppStore.getState().openCommitDiffTab(project.rootPath, hash);
+                  }
+                }}
+                onPrClick={(url) => {
+                  window.nexus.invoke('shell:open-external', url);
+                }}
               />
             )}
 

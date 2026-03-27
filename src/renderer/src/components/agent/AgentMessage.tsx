@@ -112,9 +112,11 @@ interface AgentMessageProps {
   message: AgentMessageType;
   isStreaming?: boolean;
   streamingContent?: string;
+  onCommitClick?: (hash: string) => void;
+  onPrClick?: (url: string) => void;
 }
 
-export function AgentMessage({ message, isStreaming, streamingContent }: AgentMessageProps) {
+export function AgentMessage({ message, isStreaming, streamingContent, onCommitClick, onPrClick }: AgentMessageProps) {
   const content = isStreaming && streamingContent != null ? streamingContent : message.content;
 
   // System messages are hidden by default -- parent controls visibility
@@ -180,12 +182,8 @@ export function AgentMessage({ message, isStreaming, streamingContent }: AgentMe
         {gitActivities.length > 0 && (
           <AgentGitBadges
             activities={gitActivities}
-            onCommitClick={() => {
-              // Navigate to diff viewer -- will be fully wired in Plan 09
-            }}
-            onPrClick={() => {
-              // Open PR URL externally -- will be fully wired in Plan 09
-            }}
+            onCommitClick={(hash) => onCommitClick?.(hash)}
+            onPrClick={(url) => onPrClick?.(url)}
           />
         )}
       </div>
