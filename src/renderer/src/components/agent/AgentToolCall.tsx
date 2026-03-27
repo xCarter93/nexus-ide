@@ -1,12 +1,12 @@
 /**
  * AgentToolCall -- inline tool call display with expand/collapse.
  *
- * Shows: icon + tool name + status badge.
+ * Uses AgentToolRegistry for consistent icon, title, and subtitle display.
  * Expandable to show arguments (JSON pretty-printed) and result.
  * For write_file tool calls awaiting approval, shows Accept/Reject buttons.
  */
 import type { PendingToolCall } from '@nexus-ide/shared';
-import { Wrench, ChevronRight, Check, X } from 'lucide-react';
+import { ChevronRight, Check, X } from 'lucide-react';
 import { Badge } from '@renderer/components/ui/badge';
 import { Button } from '@renderer/components/ui/button';
 import {
@@ -15,6 +15,7 @@ import {
   CollapsibleContent,
 } from '@renderer/components/ui/collapsible';
 import { cn } from '@renderer/lib/utils';
+import { getToolMeta } from './AgentToolRegistry';
 
 interface AgentToolCallProps {
   toolCall: PendingToolCall;
@@ -36,19 +37,22 @@ const statusVariant: Record<PendingToolCall['status'], {
 export function AgentToolCall({ toolCall, onApprove, onReject }: AgentToolCallProps) {
   const status = statusVariant[toolCall.status] ?? statusVariant.pending;
   const isPending = toolCall.status === 'pending';
-  const isWriteFile = toolCall.name === 'write_file';
 
-  // For write_file, show a compact summary instead of raw JSON
-  const args = toolCall.args as Record<string, unknown> | undefined;
-  const filePath = args?.filePath as string | undefined;
-  const fileName = filePath?.split('/').pop();
+  const args = (toolCall.args ?? {}) as Record<string, unknown>;
+  const meta = getToolMeta(toolCall.name);
+  const Icon = meta.icon;
+  const toolStatus = toolCall.status === 'executed' ? 'done' : toolCall.status === 'pending' ? 'pending' : 'running';
+  const title = meta.title(args, toolStatus);
+  const subtitle = meta.subtitle(args);
 
   return (
     <Collapsible className="my-1 mx-2 min-w-0">
       <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs hover:bg-muted/40 transition-colors group min-w-0">
-        <Wrench className="size-3.5 text-muted-foreground shrink-0" />
+        <Icon className="size-3.5 text-muted-foreground shrink-0" />
+        <span className="sr-only">{meta.displayName}</span>
         <span className="font-medium truncate min-w-0">
-          {isWriteFile && fileName ? `write_file → ${fileName}` : toolCall.name}
+          {title}
+          {subtitle ? ` ${subtitle}` : ''}
         </span>
         <Badge variant={status.variant} className="ml-auto shrink-0">
           {status.label}
@@ -61,7 +65,7 @@ export function AgentToolCall({ toolCall, onApprove, onReject }: AgentToolCallPr
       <CollapsibleContent className="overflow-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200">
         <div className="border border-t-0 border-border/50 rounded-b-md bg-muted/10 px-3 py-2 space-y-2 min-w-0 overflow-hidden">
           {/* Arguments */}
-          {args && Object.keys(args).length > 0 && (
+          {Object.keys(args).length > 0 && (
             <div className="min-w-0">
               <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 Arguments
@@ -72,7 +76,7 @@ export function AgentToolCall({ toolCall, onApprove, onReject }: AgentToolCallPr
             </div>
           )}
 
-          {/* Approval buttons for write_file */}
+          {/* Approval buttons for pending tool calls */}
           {isPending && onApprove && onReject && (
             <div className="flex items-center gap-2 pt-1">
               <Button size="sm" className="h-7 text-xs" onClick={() => onApprove(toolCall.id)}>
