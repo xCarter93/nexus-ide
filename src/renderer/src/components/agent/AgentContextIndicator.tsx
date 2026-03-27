@@ -8,6 +8,7 @@
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from '@renderer/components/ui/tooltip';
 
@@ -37,7 +38,8 @@ export function AgentContextIndicator({
   const tooltipText = `${usedTokens.toLocaleString()} / ${maxTokens.toLocaleString()} tokens (${percentage}%)`;
 
   return (
-    <Tooltip delayDuration={300}>
+    <TooltipProvider delayDuration={300}>
+    <Tooltip>
       <TooltipTrigger asChild>
         <svg
           width={size}
@@ -76,5 +78,6 @@ export function AgentContextIndicator({
         <p className="text-xs">{tooltipText}</p>
       </TooltipContent>
     </Tooltip>
+    </TooltipProvider>
   );
 }
