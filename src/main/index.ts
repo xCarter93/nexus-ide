@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, shell } from 'electron';
 import { join } from 'path';
 import { is } from '@electron-toolkit/utils';
 import { registerAllHandlers, cleanupHandlers } from './ipc/index';
+import { abortAllSessions } from './services/llm/session-manager';
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -55,6 +56,7 @@ function createWindow(): void {
 }
 
 app.on('before-quit', () => {
+  abortAllSessions();
   cleanupHandlers();
 });
 
