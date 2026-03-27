@@ -10,6 +10,7 @@ import { Toaster } from '@renderer/components/ui/sonner';
 import { FileFinder } from './editor/FileFinder';
 import { useEditorNodeSync } from '@renderer/hooks/useEditorNodeSync';
 import { hydrateAgentSessions } from '@renderer/hooks/useAgent';
+import { QueueProcessor } from '@renderer/components/agent/QueueProcessor';
 import { useAppStore } from '@renderer/stores';
 
 export const AppShell: FC = () => {
@@ -39,6 +40,7 @@ export const AppShell: FC = () => {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden">
+      <QueueProcessor />
       <TitleBar />
       <div className="flex flex-1 overflow-hidden">
         <ProjectRail />

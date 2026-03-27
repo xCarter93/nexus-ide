@@ -4,6 +4,7 @@ import { memo, useState, useCallback, useRef, useEffect } from 'react';
 import { useAppStore } from '@renderer/stores';
 import { AgentChat } from '@renderer/components/agent/AgentChat';
 import { AgentModelPicker } from '@renderer/components/agent/AgentModelPicker';
+import { AgentContextIndicator } from '@renderer/components/agent/AgentContextIndicator';
 import type { AgentStatus } from '@nexus-ide/shared';
 
 const COMPACT_W = 200;
@@ -263,6 +264,15 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
         <span className="text-ide-heading text-white truncate flex-1">
           {title}
         </span>
+        {/* Context indicator -- only show if session has token data */}
+        {session && ((session.totalInputTokens ?? 0) > 0 || (session.totalOutputTokens ?? 0) > 0) && (
+          <AgentContextIndicator
+            usedTokens={(session.totalInputTokens ?? 0) + (session.totalOutputTokens ?? 0)}
+            maxTokens={200000}
+            size={16}
+            className="shrink-0"
+          />
+        )}
         <span
           className={`h-2 w-2 rounded-full shrink-0 ${dotPulse ? 'animate-pulse' : ''}`}
           style={{ background: statusDotColor[status] }}
@@ -282,6 +292,12 @@ function AgentNodeComponent({ id, data, selected }: NodeProps) {
           <div className="flex items-center gap-1">
             <GitBranch className="h-2.5 w-2.5 text-muted-foreground/60" />
             <span className="text-[10px] text-muted-foreground/60 truncate">{worktreeBranch}</span>
+            {/* Changed file count badge */}
+            {(session?.changedFiles?.length ?? 0) > 0 && (
+              <span className="ml-1 text-[10px] font-mono" style={{ color: 'oklch(0.75 0.15 55)' }}>
+                {session!.changedFiles.length} file{session!.changedFiles.length !== 1 ? 's' : ''}
+              </span>
+            )}
           </div>
         )}
       </div>
