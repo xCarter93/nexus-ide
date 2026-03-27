@@ -218,6 +218,16 @@ export class AgentSessionStore {
     }));
   }
 
+  deleteMessagesAfter(sessionId: string, messageId: string): void {
+    const targetRow = this.db.prepare(
+      'SELECT created_at FROM agent_messages WHERE session_id = ? AND id = ?'
+    ).get(sessionId, messageId) as { created_at: number } | undefined;
+    if (!targetRow) return;
+    this.db.prepare(
+      'DELETE FROM agent_messages WHERE session_id = ? AND created_at > ?'
+    ).run(sessionId, targetRow.created_at);
+  }
+
   getCommandAllowlist(): string[] {
     const rows = this.db.prepare(
       'SELECT pattern FROM command_allowlist ORDER BY created_at ASC'

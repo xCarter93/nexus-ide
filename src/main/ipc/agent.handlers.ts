@@ -14,6 +14,7 @@ import {
   cleanupOrphanedWorktrees,
 } from '../services/git-worktree.service';
 import { loadAgentDefinitions } from '../services/llm/agent-definitions';
+import { applyRollbackCheckpoint } from '../services/llm/rollback';
 
 // Active stream abort controllers keyed by sessionId
 const activeStreams = new Map<string, AbortController>();
@@ -300,6 +301,22 @@ export function registerAgentHandlers(
     return loadAgentDefinitions(projectPath);
   });
 
+  // --- Rollback ---
+
+  ipcMain.handle('agent:rollback-to-checkpoint', async (_event, sessionId: string, messageId: string) => {
+    // 1. Try to apply git checkpoint if agent has a worktree
+    const worktree = getActiveWorktree(sessionId);
+    if (worktree) {
+      const result = await applyRollbackCheckpoint(worktree.worktreePath, messageId);
+      if (!result.success) {
+        return result;
+      }
+    }
+    // 2. Truncate messages in SQLite after the checkpoint message
+    _agentSessionStore.deleteMessagesAfter(sessionId, messageId);
+    return { success: true };
+  });
+
   // Clean up orphaned worktrees on startup
   cleanupOrphanedWorktrees().catch((err) =>
     console.error('[agent] Failed to cleanup orphaned worktrees:', err),
@@ -339,4 +356,5 @@ export function cleanupAgentHandlers(): void {
   ipcMain.removeHandler('agent:abort-session');
   ipcMain.removeHandler('agent:set-mode');
   ipcMain.removeHandler('agent:load-definitions');
+  ipcMain.removeHandler('agent:rollback-to-checkpoint');
 }

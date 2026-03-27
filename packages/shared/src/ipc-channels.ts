@@ -68,6 +68,7 @@ export interface IpcInvokeChannels {
   'agent:abort-session': { args: [sessionId: string]; return: { aborted: boolean } };
   'agent:set-mode': { args: [sessionId: string, mode: AgentMode]; return: void };
   'agent:load-definitions': { args: [projectPath?: string]; return: AgentDefinition[] };
+  'agent:rollback-to-checkpoint': { args: [sessionId: string, messageId: string]; return: { success: boolean; error?: string } };
 
   // Git operations
   'git:is-repo': { args: [projectPath: string]; return: boolean };
