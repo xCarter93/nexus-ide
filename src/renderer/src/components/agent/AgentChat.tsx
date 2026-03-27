@@ -36,6 +36,9 @@ import { CommandApproval } from '@renderer/components/agent/CommandApproval';
 import { MessageEdit } from '@renderer/components/agent/MessageEdit';
 import { ChatFork } from '@renderer/components/agent/ChatFork';
 import { PlanModeCard } from '@renderer/components/agent/PlanModeCard';
+import { AgentStatusCard } from '@renderer/components/agent/AgentStatusCard';
+import { AgentQueueIndicator } from '@renderer/components/agent/AgentQueueIndicator';
+import { sendAgentMessage } from '@renderer/hooks/useAgent';
 import { cn } from '@renderer/lib/utils';
 
 interface AgentChatProps {
@@ -364,8 +367,51 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
         )}
       </div>
 
+      {/* Status Card -- between messages and input */}
+      <AgentStatusCard
+        sessionId={sessionId}
+        isStreaming={isStreaming}
+        changedFiles={session.changedFiles ?? []}
+        onStop={() => {
+          window.nexus.invoke('agent:abort-session', sessionId);
+        }}
+        onReviewChanges={() => {
+          useAppStore.getState().showWorktreeMerge(sessionId);
+        }}
+        onFileClick={(filePath) => {
+          // Open file in editor via openTab
+          if (session.projectId) {
+            const ext = filePath.split('.').pop() ?? '';
+            useAppStore.getState().openTab({
+              filePath,
+              language: ext,
+              projectId: session.projectId,
+              isPreview: true,
+            });
+          }
+        }}
+      />
+
       {/* Input */}
       <AgentInput sessionId={sessionId} />
+
+      {/* Queue Indicator -- below input area */}
+      {(session.messageQueue?.length ?? 0) > 0 && (
+        <AgentQueueIndicator
+          sessionId={sessionId}
+          queue={session.messageQueue}
+          onRemove={(itemId) => {
+            useAppStore.getState().cancelQueueItem(sessionId, itemId);
+          }}
+          onSendNow={(itemId) => {
+            const item = session.messageQueue.find((q) => q.id === itemId);
+            if (item) {
+              useAppStore.getState().cancelQueueItem(sessionId, itemId);
+              sendAgentMessage(sessionId, item.text);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

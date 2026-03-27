@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 import { nanoid } from 'nanoid';
 import { toast } from 'sonner';
 import { useAppStore } from '@renderer/stores';
-import type { ToolDefinition, StreamEvent, AgentMessage, PendingToolCall } from '@nexus-ide/shared';
+import type { ToolDefinition, StreamEvent, AgentMessage, AgentChangedFile, PendingToolCall } from '@nexus-ide/shared';
 import type { Node, Edge } from '@xyflow/react';
 
 // ── Module-level state (persists across unmount/remount) ────────────────────
@@ -249,6 +249,52 @@ function _sendRawMessage(
   );
 }
 
+// ── Renderer-side changed file computation ────────────────────────────────
+
+function computeChangedFiles(messages: AgentMessage[]): AgentChangedFile[] {
+  const fileMap = new Map<string, AgentChangedFile>();
+  for (const msg of messages) {
+    if (!msg.toolName || !msg.toolArgs) continue;
+    let args: Record<string, unknown>;
+    try {
+      args = JSON.parse(msg.toolArgs);
+    } catch {
+      continue;
+    }
+    const filePath = (args.file_path ?? args.filePath ?? args.path ?? '') as string;
+    if (!filePath) continue;
+    const displayPath = filePath.split('/').pop() || filePath;
+
+    if (msg.toolName === 'write_file' || msg.toolName === 'create_file') {
+      const content = (args.content ?? '') as string;
+      const lines = content.split('\n').length;
+      const existing = fileMap.get(filePath);
+      if (existing) {
+        existing.linesAdded += lines;
+        existing.changeType = 'modified';
+      } else {
+        fileMap.set(filePath, { path: filePath, displayPath, changeType: 'added', linesAdded: lines, linesRemoved: 0 });
+      }
+    } else if (msg.toolName === 'edit_file') {
+      const oldContent = (args.old_str ?? args.oldText ?? '') as string;
+      const newContent = (args.new_str ?? args.newText ?? '') as string;
+      const removed = oldContent ? oldContent.split('\n').length : 0;
+      const added = newContent ? newContent.split('\n').length : 0;
+      const existing = fileMap.get(filePath);
+      if (existing) {
+        existing.linesAdded += added;
+        existing.linesRemoved += removed;
+        existing.changeType = 'modified';
+      } else {
+        fileMap.set(filePath, { path: filePath, displayPath, changeType: 'modified', linesAdded: added, linesRemoved: removed });
+      }
+    } else if (msg.toolName === 'delete_file') {
+      fileMap.set(filePath, { path: filePath, displayPath, changeType: 'deleted', linesAdded: 0, linesRemoved: 0 });
+    }
+  }
+  return Array.from(fileMap.values());
+}
+
 // ── Stream listener hook ────────────────────────────────────────────────────
 
 export function useAgentStream(sessionId: string): void {
@@ -308,6 +354,15 @@ export function useAgentStream(sessionId: string): void {
             store().transitionAgentStatus(sessionId, 'idle');
             agentControllers.delete(sessionId);
 
+            // Update token counts if metadata is available
+            if (event.usage) {
+              store().updateTokenCounts(
+                sessionId,
+                event.usage.inputTokens ?? 0,
+                event.usage.outputTokens ?? 0
+              );
+            }
+
             // Persist the finalized assistant message to SQLite
             const finalSession = store().agentSessions[sessionId];
             if (finalSession && finalSession.messages.length > 0) {
@@ -329,12 +384,48 @@ export function useAgentStream(sessionId: string): void {
               if (finalSession.activePlan?.status === 'executing') {
                 store().updatePlanStatus(sessionId, 'completed');
               }
+
+              // Compute and update changed files from tool call messages
+              const files = computeChangedFiles(finalSession.messages);
+              store().updateChangedFiles(sessionId, files);
             }
 
             // Process queued messages now that agent is idle
             setTimeout(() => processQueue(sessionId), 0);
             break;
           }
+
+          case 'message_metadata': {
+            const { metadata } = event;
+            if (metadata.inputTokens && metadata.outputTokens) {
+              store().updateTokenCounts(
+                sessionId,
+                metadata.inputTokens,
+                metadata.outputTokens
+              );
+            }
+            break;
+          }
+
+          case 'retry_notification': {
+            // Retry in progress -- transition back to streaming, clear error
+            store().transitionAgentStatus(sessionId, 'streaming', {
+              error: undefined,
+            });
+            break;
+          }
+
+          case 'thinking_delta': {
+            // Extended thinking content -- append to streaming content
+            store().appendStreamingContent(sessionId, event.content);
+            break;
+          }
+
+          case 'session_init':
+          case 'tool_input_start':
+          case 'tool_input_delta':
+            // Future use -- no-op for now
+            break;
 
           case 'error':
             store().transitionAgentStatus(sessionId, 'error', {
