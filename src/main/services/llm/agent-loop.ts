@@ -1,7 +1,7 @@
 import { BrowserWindow } from 'electron';
 import { writeFile, mkdir } from 'fs/promises';
 import { dirname } from 'path';
-import { nanoid } from 'nanoid';
+import { randomUUID } from 'crypto';
 import type { ChatRequest, StreamEvent, AgentMode, AgentMessage, MessageMetadata } from '@nexus-ide/shared';
 import type { ProviderAdapter } from './types';
 import type { ToolContext } from './tool-executor';
@@ -250,7 +250,7 @@ export async function runAgentLoop(params: {
         // Save assistant message to DB
         if (assistantText.trim()) {
           const assistantMessage: AgentMessage = {
-            id: nanoid(),
+            id: randomUUID(),
             role: 'assistant',
             content: assistantText,
             timestamp: Date.now(),
@@ -473,7 +473,7 @@ async function savePartialMessage(
   if (!content.trim()) return;
 
   const partialMessage: AgentMessage = {
-    id: nanoid(),
+    id: randomUUID(),
     role: 'assistant',
     content: content,
     timestamp: Date.now(),
