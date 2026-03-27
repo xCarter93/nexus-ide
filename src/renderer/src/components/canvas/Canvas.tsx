@@ -4,6 +4,7 @@ import {
   Background,
   BackgroundVariant,
   ReactFlowProvider,
+  type Node,
   type NodeChange,
   type EdgeChange,
   type Connection,
@@ -18,6 +19,7 @@ import { CanvasControls } from './CanvasControls';
 import { CanvasToolbar } from './CanvasToolbar';
 import { CanvasContextMenu } from './CanvasContextMenu';
 import { WelcomeScreen } from './WelcomeScreen';
+import { AgentOrchestrationPanel } from './panels/AgentOrchestrationPanel';
 import { nodeTypes } from './nodes';
 import { edgeTypes } from './edges';
 
@@ -29,6 +31,7 @@ const CanvasInner: FC = () => {
   const onEdgesChangeStore = useAppStore((s) => s.onEdgesChange);
   const onConnectStore = useAppStore((s) => s.onConnect);
   const setViewport = useAppStore((s) => s.setViewport);
+  const setOrchestrationPanelAgentId = useAppStore((s) => s.setOrchestrationPanelAgentId);
 
   const { scheduleSave } = useCanvasPersistence(1000);
 
@@ -140,6 +143,24 @@ const CanvasInner: FC = () => {
     [setViewport, scheduleSave],
   );
 
+  const handleNodeClick = useCallback(
+    (_event: React.MouseEvent, node: Node) => {
+      if (node.type === 'agent') {
+        const sessionId = node.data?.sessionId as string | undefined;
+        if (sessionId) {
+          setOrchestrationPanelAgentId(sessionId);
+        }
+      } else {
+        setOrchestrationPanelAgentId(null);
+      }
+    },
+    [setOrchestrationPanelAgentId],
+  );
+
+  const handlePaneClick = useCallback(() => {
+    setOrchestrationPanelAgentId(null);
+  }, [setOrchestrationPanelAgentId]);
+
   return (
     <CanvasContextMenu>
     <div className="h-full w-full relative">
@@ -151,6 +172,8 @@ const CanvasInner: FC = () => {
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onMoveEnd={onMoveEnd}
+        onNodeClick={handleNodeClick}
+        onPaneClick={handlePaneClick}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultViewport={viewport}
@@ -176,6 +199,7 @@ const CanvasInner: FC = () => {
       </ReactFlow>
 
       {nodes.length === 0 && <WelcomeScreen />}
+      <AgentOrchestrationPanel />
     </div>
     </CanvasContextMenu>
   );
