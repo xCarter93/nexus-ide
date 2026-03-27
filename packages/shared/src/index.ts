@@ -26,6 +26,14 @@ export type {
 
 export type {
   AgentStatus,
+  AgentErrorCategory,
+  AgentMode,
+  MessageMetadata,
+  PlanStatus,
+  PlanStepStatus,
+  PlanStep,
+  AgentChangedFile,
+  AgentDefinition,
   ChatMessage,
   ToolDefinition,
   ChatRequest,

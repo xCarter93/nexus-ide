@@ -116,6 +116,10 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
       updatedAt: now,
       messageQueue: [],
       planMode: false,
+      mode: 'agent',
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      changedFiles: [],
     };
     set((state) => ({
       agentSessions: { ...state.agentSessions, [sessionId]: session },
