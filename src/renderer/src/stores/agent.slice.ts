@@ -88,6 +88,9 @@ export interface AgentSlice {
   updateTokenCounts: (sessionId: string, inputTokens: number, outputTokens: number) => void;
   setSessionMode: (sessionId: string, mode: AgentMode) => void;
 
+  // Rollback action
+  rollbackToMessage: (sessionId: string, messageId: string) => Promise<void>;
+
   // Plan mode actions
   togglePlanMode: (sessionId: string) => void;
   updatePlanStatus: (sessionId: string, status: 'pending' | 'approved' | 'rejected' | 'executing' | 'completed') => void;
@@ -545,6 +548,33 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
         },
       };
     }),
+
+  // ── Rollback action ──────────────────────────────────────────────────
+
+  rollbackToMessage: async (sessionId, messageId) => {
+    const session = get().agentSessions[sessionId];
+    if (!session) return;
+    // 1. Call IPC to rollback git state and truncate SQLite messages
+    const result = await window.nexus.invoke('agent:rollback-to-checkpoint', sessionId, messageId);
+    if (!result.success) {
+      console.error('[agent] Rollback failed:', result.error);
+      return;
+    }
+    // 2. Truncate messages in Zustand store
+    const messageIndex = session.messages.findIndex((m) => m.id === messageId);
+    if (messageIndex === -1) return;
+    const truncatedMessages = session.messages.slice(0, messageIndex + 1);
+    set((state) => ({
+      agentSessions: {
+        ...state.agentSessions,
+        [sessionId]: {
+          ...state.agentSessions[sessionId],
+          messages: truncatedMessages,
+          updatedAt: Date.now(),
+        },
+      },
+    }));
+  },
 
   // ── Plan mode actions ──────────────────────────────────────────────────
 

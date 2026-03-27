@@ -17,7 +17,7 @@
  * - Accessibility: role="log", aria-live="polite"
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowDown, Eye, EyeOff, FileCode, Pencil, ListChecks, GitMerge } from 'lucide-react';
+import { ArrowDown, Eye, EyeOff, FileCode, Pencil, ListChecks, GitMerge, RotateCcw } from 'lucide-react';
 import { ScrollArea } from '@renderer/components/ui/scroll-area';
 import { Button } from '@renderer/components/ui/button';
 import { Badge } from '@renderer/components/ui/badge';
@@ -228,9 +228,19 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                         window.nexus.invoke('shell:open-external', url);
                       }}
                     />
-                    {/* Fork button -- visible on hover */}
-                    <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                    {/* Fork + Rollback buttons -- visible on hover */}
+                    <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center gap-1">
                       <ChatFork sessionId={sessionId} messageIndex={index} />
+                      {message.sdkMessageUuid && (
+                        <button
+                          onClick={() => useAppStore.getState().rollbackToMessage(sessionId, message.id)}
+                          className="inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
+                          aria-label="Rollback to this message"
+                          title="Rollback to this point"
+                        >
+                          <RotateCcw className="size-3" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
