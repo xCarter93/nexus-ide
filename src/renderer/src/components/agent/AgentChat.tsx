@@ -40,6 +40,7 @@ import { PlanModeCard } from '@renderer/components/agent/PlanModeCard';
 import { AgentStatusCard } from '@renderer/components/agent/AgentStatusCard';
 import { AgentQueueIndicator } from '@renderer/components/agent/AgentQueueIndicator';
 import { sendAgentMessage } from '@renderer/hooks/useAgent';
+import { toast } from 'sonner';
 import { cn } from '@renderer/lib/utils';
 
 interface AgentChatProps {
@@ -114,6 +115,21 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
     useAppStore.getState().updatePendingToolCall(sessionId, toolCallId, { status: 'rejected' });
     window.nexus.invoke('agent:submit-tool-result', sessionId, toolCallId, 'rejected: user denied file write');
   }, [sessionId]);
+
+  const rollbackWithUndo = useCallback((msgSessionId: string, messageId: string) => {
+    const removedMessages = useAppStore.getState().rollbackToMessage(msgSessionId, messageId);
+    if (removedMessages.length === 0) return;
+    toast('Rolled back', {
+      description: `Removed ${removedMessages.length} message${removedMessages.length !== 1 ? 's' : ''}`,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          useAppStore.getState().restoreMessages(msgSessionId, removedMessages);
+        },
+      },
+      duration: 5000,
+    });
+  }, []);
 
   // Filter messages based on system message visibility
   const visibleMessages = showSystemMessages
@@ -270,16 +286,14 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
                       {/* Fork + Rollback buttons -- visible on hover */}
                       <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center gap-1">
                         <ChatFork sessionId={sessionId} messageIndex={originalIndex} />
-                        {message.sdkMessageUuid && (
-                          <button
-                            onClick={() => useAppStore.getState().rollbackToMessage(sessionId, message.id)}
-                            className="inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
-                            aria-label="Rollback to this message"
-                            title="Rollback to this point"
-                          >
-                            <RotateCcw className="size-3" />
-                          </button>
-                        )}
+                        <button
+                          onClick={() => rollbackWithUndo(sessionId, message.id)}
+                          className="inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground/60 hover:text-muted-foreground transition-opacity duration-150"
+                          aria-label="Roll back to this message"
+                          title="Roll back to this message"
+                        >
+                          <RotateCcw className="size-3" />
+                        </button>
                       </div>
                     </div>
                   ) : (
