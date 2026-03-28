@@ -88,8 +88,9 @@ export interface AgentSlice {
   updateTokenCounts: (sessionId: string, inputTokens: number, outputTokens: number) => void;
   setSessionMode: (sessionId: string, mode: AgentMode) => void;
 
-  // Rollback action
-  rollbackToMessage: (sessionId: string, messageId: string) => Promise<void>;
+  // Rollback actions
+  rollbackToMessage: (sessionId: string, messageId: string) => AgentMessage[];
+  restoreMessages: (sessionId: string, messages: AgentMessage[]) => void;
 
   // Plan mode actions
   togglePlanMode: (sessionId: string) => void;
@@ -549,21 +550,16 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
       };
     }),
 
-  // ── Rollback action ──────────────────────────────────────────────────
+  // ── Rollback actions ─────────────────────────────────────────────────
 
-  rollbackToMessage: async (sessionId, messageId) => {
+  rollbackToMessage: (sessionId, messageId) => {
     const session = get().agentSessions[sessionId];
-    if (!session) return;
-    // 1. Call IPC to rollback git state and truncate SQLite messages
-    const result = await window.nexus.invoke('agent:rollback-to-checkpoint', sessionId, messageId);
-    if (!result.success) {
-      console.error('[agent] Rollback failed:', result.error);
-      return;
-    }
-    // 2. Truncate messages in Zustand store
+    if (!session) return [];
     const messageIndex = session.messages.findIndex((m) => m.id === messageId);
-    if (messageIndex === -1) return;
+    if (messageIndex === -1) return [];
+    const removedMessages = session.messages.slice(messageIndex + 1);
     const truncatedMessages = session.messages.slice(0, messageIndex + 1);
+    // Optimistic truncation
     set((state) => ({
       agentSessions: {
         ...state.agentSessions,
@@ -574,6 +570,28 @@ export const createAgentSlice: StateCreator<AppStore, [], [], AgentSlice> = (set
         },
       },
     }));
+    // Background IPC (fire-and-forget for instant UX)
+    window.nexus.invoke('agent:rollback-to-checkpoint', sessionId, messageId).catch((err: unknown) => {
+      console.error('[agent] Rollback IPC failed:', err);
+    });
+    return removedMessages;
+  },
+
+  restoreMessages: (sessionId, messagesToRestore) => {
+    set((state) => {
+      const session = state.agentSessions[sessionId];
+      if (!session) return {};
+      return {
+        agentSessions: {
+          ...state.agentSessions,
+          [sessionId]: {
+            ...session,
+            messages: [...session.messages, ...messagesToRestore],
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    });
   },
 
   // ── Plan mode actions ──────────────────────────────────────────────────
