@@ -8,7 +8,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@renderer/components/ui/tooltip';
+import { Popover, PopoverTrigger, PopoverContent } from '@renderer/components/ui/popover';
+import { TemplateGallery } from '@renderer/components/agent/TemplateGallery';
 import { useAppStore } from '@renderer/stores';
+import type { AgentDefinition } from '@nexus-ide/shared';
 
 interface NodeTypeButton {
   type: string;
@@ -85,11 +88,52 @@ async function openProjectFlow(rfInstance: ReturnType<typeof useReactFlow>, fold
 const CanvasToolbarComponent: FC = () => {
   const rfInstance = useReactFlow();
   const addNode = useAppStore((s) => s.addNode);
+  const openProjects = useAppStore((s) => s.openProjects);
+  const firstProjectPath = openProjects.length > 0 ? openProjects[0].rootPath : undefined;
+  const [agentPopoverOpen, setAgentPopoverOpen] = useState(false);
+
+  const handleTemplateSelect = useCallback(
+    (definition: AgentDefinition | null) => {
+      setAgentPopoverOpen(false);
+      const center = rfInstance.screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      });
+      const offset = {
+        x: center.x + (Math.random() - 0.5) * 100,
+        y: center.y + (Math.random() - 0.5) * 100,
+      };
+      const store = useAppStore.getState();
+
+      if (definition) {
+        // Create agent with template config
+        const sessionId = store.createAgentSession({
+          providerId: 'anthropic',
+          modelId: definition.model ?? 'claude-sonnet-4-6',
+          systemPrompt: definition.prompt,
+        });
+        addNode('agent', offset, { sessionId, label: definition.name });
+      } else {
+        // Blank agent
+        const sessionId = store.createAgentSession({
+          providerId: 'anthropic',
+          modelId: 'claude-sonnet-4-6',
+        });
+        addNode('agent', offset, { sessionId, label: 'Agent' });
+      }
+    },
+    [rfInstance, addNode],
+  );
 
   const handleAddNode = useCallback(
     async (type: string) => {
       if (type === 'projectCard') {
         await openProjectFlow(rfInstance);
+        return;
+      }
+
+      if (type === 'agent') {
+        setAgentPopoverOpen(true);
         return;
       }
 
@@ -102,16 +146,6 @@ const CanvasToolbarComponent: FC = () => {
         x: center.x + (Math.random() - 0.5) * 100,
         y: center.y + (Math.random() - 0.5) * 100,
       };
-
-      if (type === 'agent') {
-        const store = useAppStore.getState();
-        const sessionId = store.createAgentSession({
-          providerId: 'anthropic',
-          modelId: 'claude-sonnet-4-6',
-        });
-        addNode('agent', offset, { sessionId, label: 'Agent' });
-        return;
-      }
 
       addNode(type, offset);
     },
@@ -143,9 +177,29 @@ const CanvasToolbarComponent: FC = () => {
   return (
     <TooltipProvider delayDuration={500}>
       <div className="absolute top-8 left-1/2 -translate-x-1/2 z-10 bg-card/80 backdrop-blur-sm border border-border rounded-[var(--radius-lg)] px-2 py-1 shadow-[0_2px_8px_oklch(0_0_0_/_20%)] flex flex-row gap-1">
-        {nodeTypeButtons.map((btn) => (
-          <ToolbarButton key={btn.type} {...btn} onAdd={handleAddNode} />
-        ))}
+        {nodeTypeButtons.map((btn) =>
+          btn.type === 'agent' ? (
+            <Popover key={btn.type} open={agentPopoverOpen} onOpenChange={setAgentPopoverOpen}>
+              <PopoverTrigger asChild>
+                <span>
+                  <ToolbarButton {...btn} onAdd={handleAddNode} />
+                </span>
+              </PopoverTrigger>
+              <PopoverContent
+                className="w-auto p-0 border-border"
+                align="start"
+                sideOffset={8}
+              >
+                <TemplateGallery
+                  projectPath={firstProjectPath}
+                  onSelect={handleTemplateSelect}
+                />
+              </PopoverContent>
+            </Popover>
+          ) : (
+            <ToolbarButton key={btn.type} {...btn} onAdd={handleAddNode} />
+          ),
+        )}
       </div>
     </TooltipProvider>
   );
