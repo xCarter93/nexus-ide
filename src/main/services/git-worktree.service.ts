@@ -13,6 +13,7 @@ import { mkdir, rm, readFile } from 'fs/promises';
 import { existsSync, readdirSync } from 'fs';
 import simpleGit from 'simple-git';
 import { homedir } from 'os';
+import { executeWorktreeSetup } from './llm/worktree-setup';
 
 const execFileAsync = promisify(execFile);
 const WORKTREE_BASE = join(homedir(), '.nexus', 'worktrees');
@@ -52,6 +53,13 @@ export async function createAgentWorktree(
   );
 
   activeWorktrees.set(sessionId, { mainRepoPath, worktreePath, branchName });
+
+  // Run worktree setup scripts (e.g. npm install, env copy) after creation
+  const setupResult = await executeWorktreeSetup(worktreePath, mainRepoPath);
+  if (setupResult.errors.length > 0) {
+    console.warn('[git-worktree] Setup script errors:', setupResult.errors);
+  }
+
   return worktreePath;
 }
 
