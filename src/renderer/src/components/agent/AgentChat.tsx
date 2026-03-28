@@ -28,7 +28,8 @@ import {
 } from '@renderer/components/ui/collapsible';
 import { useAppStore } from '@renderer/stores';
 import { useAgentStream, loadSessionMessages } from '@renderer/hooks/useAgent';
-import { AgentMessage } from '@renderer/components/agent/AgentMessage';
+import { AgentMessage, useGroupedMessages, type MessageDisplayItem } from '@renderer/components/agent/AgentMessage';
+import { AgentExploringGroup } from '@renderer/components/agent/AgentExploringGroup';
 import { AgentToolCall } from '@renderer/components/agent/AgentToolCall';
 import { AgentInput } from '@renderer/components/agent/AgentInput';
 import { AgentSystemPrompt } from '@renderer/components/agent/AgentSystemPrompt';
@@ -119,6 +120,15 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
     ? messages
     : messages.filter((m) => m.role !== 'system');
 
+  // Group consecutive exploring tool calls into collapsed sections
+  const groupedItems = useGroupedMessages(visibleMessages, isStreaming);
+
+  // Find the last assistant message index from grouped items for pending tool calls placement
+  const lastAssistantIndex = groupedItems.reduce(
+    (last, item, i) => (item.type === 'message' && item.message?.role === 'assistant' ? i : last),
+    -1,
+  );
+
   // Empty state
   if (!session || messages.length === 0) {
     return (
@@ -188,132 +198,162 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
             aria-live="polite"
             className={cn('flex flex-col py-2', compact ? 'gap-1' : 'gap-2')}
           >
-            {visibleMessages.map((message, index) => (
-              <div key={message.id}>
-                {/* User message with edit pencil on hover */}
-                {message.role === 'user' && editingMessageIndex === index ? (
-                  <div className="px-2 py-1.5 flex justify-end">
-                    <div className="max-w-[85%]">
-                      <MessageEdit
-                        sessionId={sessionId}
-                        messageIndex={index}
-                        originalText={message.content}
-                        onCancel={() => setEditingMessageIndex(null)}
-                      />
-                    </div>
-                  </div>
-                ) : message.role === 'user' ? (
-                  <div className="group relative">
-                    <AgentMessage message={message} />
-                    {/* Edit pencil -- visible on hover */}
-                    <button
-                      onClick={() => setEditingMessageIndex(index)}
-                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
-                      aria-label="Edit message"
-                    >
-                      <Pencil className="size-3" />
-                    </button>
-                  </div>
-                ) : message.role === 'assistant' ? (
-                  <div className="group relative">
-                    <AgentMessage
-                      message={message}
-                      onCommitClick={(hash) => {
-                        const project = useAppStore.getState().openProjects.find((p) => p.id === session.projectId);
-                        if (project) {
-                          useAppStore.getState().openCommitDiffTab(project.rootPath, hash);
-                        }
-                      }}
-                      onPrClick={(url) => {
-                        window.nexus.invoke('shell:open-external', url);
-                      }}
+            {groupedItems.map((item, index) => {
+              // Exploring group rendering
+              if (item.type === 'exploring_group' && item.exploringItems) {
+                return (
+                  <div key={`exploring-${item.exploringItems[0]?.id ?? index}`} className="px-2 py-1">
+                    <AgentExploringGroup
+                      items={item.exploringItems}
+                      isStreaming={item.isStreaming ?? false}
                     />
-                    {/* Fork + Rollback buttons -- visible on hover */}
-                    <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center gap-1">
-                      <ChatFork sessionId={sessionId} messageIndex={index} />
-                      {message.sdkMessageUuid && (
-                        <button
-                          onClick={() => useAppStore.getState().rollbackToMessage(sessionId, message.id)}
-                          className="inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
-                          aria-label="Rollback to this message"
-                          title="Rollback to this point"
-                        >
-                          <RotateCcw className="size-3" />
-                        </button>
-                      )}
-                    </div>
                   </div>
-                ) : (
-                  <AgentMessage message={message} />
-                )}
+                );
+              }
 
-                {/* Previous attempt section -- shown after the last message if session has previousAttempt */}
-                {previousAttempt &&
-                  previousAttempt.length > 0 &&
-                  index === visibleMessages.length - 1 && (
-                    <div className="px-2 py-1">
-                      <Collapsible>
-                        <CollapsibleTrigger className="flex items-center gap-1.5 text-[11px] text-ide-label text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1">
-                          <span>Previous attempt ({previousAttempt.length} messages)</span>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="flex flex-col gap-1 mt-1 opacity-60">
-                            {previousAttempt.map((msg) => (
-                              <AgentMessage key={msg.id} message={msg} />
-                            ))}
-                          </div>
-                        </CollapsibleContent>
-                      </Collapsible>
+              // Non-exploring tool_call items rendered individually
+              if (item.type === 'tool_call' && item.message) {
+                const toolMsg = item.message;
+                return (
+                  <div key={toolMsg.id}>
+                    <AgentMessage message={toolMsg} />
+                  </div>
+                );
+              }
+
+              const message = item.message;
+              if (!message) return null;
+
+              // Find the original index in visibleMessages for editingMessageIndex
+              const originalIndex = visibleMessages.indexOf(message);
+
+              return (
+                <div key={message.id}>
+                  {/* User message with edit pencil on hover */}
+                  {message.role === 'user' && editingMessageIndex === originalIndex ? (
+                    <div className="px-2 py-1.5 flex justify-end">
+                      <div className="max-w-[85%]">
+                        <MessageEdit
+                          sessionId={sessionId}
+                          messageIndex={originalIndex}
+                          originalText={message.content}
+                          onCancel={() => setEditingMessageIndex(null)}
+                        />
+                      </div>
                     </div>
+                  ) : message.role === 'user' ? (
+                    <div className="group relative">
+                      <AgentMessage message={message} />
+                      {/* Edit pencil -- visible on hover */}
+                      <button
+                        onClick={() => setEditingMessageIndex(originalIndex)}
+                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
+                        aria-label="Edit message"
+                      >
+                        <Pencil className="size-3" />
+                      </button>
+                    </div>
+                  ) : message.role === 'assistant' ? (
+                    <div className="group relative">
+                      <AgentMessage
+                        message={message}
+                        onCommitClick={(hash) => {
+                          const project = useAppStore.getState().openProjects.find((p) => p.id === session.projectId);
+                          if (project) {
+                            useAppStore.getState().openCommitDiffTab(project.rootPath, hash);
+                          }
+                        }}
+                        onPrClick={(url) => {
+                          window.nexus.invoke('shell:open-external', url);
+                        }}
+                      />
+                      {/* Fork + Rollback buttons -- visible on hover */}
+                      <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center gap-1">
+                        <ChatFork sessionId={sessionId} messageIndex={originalIndex} />
+                        {message.sdkMessageUuid && (
+                          <button
+                            onClick={() => useAppStore.getState().rollbackToMessage(sessionId, message.id)}
+                            className="inline-flex items-center justify-center size-6 rounded-sm text-muted-foreground hover:text-foreground"
+                            aria-label="Rollback to this message"
+                            title="Rollback to this point"
+                          >
+                            <RotateCcw className="size-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <AgentMessage message={message} />
                   )}
 
-                {/* Render tool calls after the last assistant message */}
-                {message.role === 'assistant' &&
-                  index === visibleMessages.reduce((last, m, i) => m.role === 'assistant' ? i : last, -1) &&
-                  pendingToolCalls.map((tc) => {
-                    // Render CommandApproval for execute_command tool calls awaiting approval
-                    if (tc.name === 'execute_command' && tc.status === 'pending') {
+                  {/* Previous attempt section -- shown after the last grouped item if session has previousAttempt */}
+                  {previousAttempt &&
+                    previousAttempt.length > 0 &&
+                    index === groupedItems.length - 1 && (
+                      <div className="px-2 py-1">
+                        <Collapsible>
+                          <CollapsibleTrigger className="flex items-center gap-1.5 text-[11px] text-ide-label text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1">
+                            <span>Previous attempt ({previousAttempt.length} messages)</span>
+                          </CollapsibleTrigger>
+                          <CollapsibleContent>
+                            <div className="flex flex-col gap-1 mt-1 opacity-60">
+                              {previousAttempt.map((msg) => (
+                                <AgentMessage key={msg.id} message={msg} />
+                              ))}
+                            </div>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </div>
+                    )}
+
+                  {/* Render tool calls after the last assistant message */}
+                  {message.role === 'assistant' &&
+                    index === lastAssistantIndex &&
+                    pendingToolCalls.map((tc) => {
+                      // Render CommandApproval for execute_command tool calls awaiting approval
+                      if (tc.name === 'execute_command' && tc.status === 'pending') {
+                        return (
+                          <CommandApproval
+                            key={tc.id}
+                            sessionId={sessionId}
+                            toolCall={tc}
+                          />
+                        );
+                      }
                       return (
-                        <CommandApproval
+                        <AgentToolCall
                           key={tc.id}
-                          sessionId={sessionId}
                           toolCall={tc}
+                          sessionId={sessionId}
+                          onApprove={tc.status === 'pending' ? handleToolApprove : undefined}
+                          onReject={tc.status === 'pending' ? handleToolReject : undefined}
                         />
                       );
-                    }
-                    return (
-                      <AgentToolCall
-                        key={tc.id}
-                        toolCall={tc}
-                        sessionId={sessionId}
-                        onApprove={tc.status === 'pending' ? handleToolApprove : undefined}
-                        onReject={tc.status === 'pending' ? handleToolReject : undefined}
-                      />
-                    );
-                  })}
+                    })}
 
-                {/* Render pending diffs after the last assistant message */}
-                {message.role === 'assistant' &&
-                  index === visibleMessages.length - 1 &&
-                  pendingDiffs
-                    .filter((d) => d.status === 'pending')
-                    .map((d) => (
-                      <div key={d.id} className="px-3 py-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-[13px] text-primary gap-1.5 h-auto py-1"
-                          onClick={() => {
-                            useAppStore.getState().openDiffTab(sessionId, d.id);
-                          }}
-                        >
-                          <FileCode className="size-3.5" />
-                          Review changes to {d.filePath.split('/').pop()}
-                        </Button>
-                      </div>
-                    ))}
-              </div>
-            ))}
+                  {/* Render pending diffs after the last assistant message */}
+                  {message.role === 'assistant' &&
+                    index === lastAssistantIndex &&
+                    pendingDiffs
+                      .filter((d) => d.status === 'pending')
+                      .map((d) => (
+                        <div key={d.id} className="px-3 py-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-[13px] text-primary gap-1.5 h-auto py-1"
+                            onClick={() => {
+                              useAppStore.getState().openDiffTab(sessionId, d.id);
+                            }}
+                          >
+                            <FileCode className="size-3.5" />
+                            Review changes to {d.filePath.split('/').pop()}
+                          </Button>
+                        </div>
+                      ))}
+                </div>
+              );
+            })}
 
             {/* Streaming partial message */}
             {isStreaming && streamingContent && (
