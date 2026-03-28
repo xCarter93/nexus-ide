@@ -463,8 +463,9 @@ export function AgentChat({ sessionId, compact }: AgentChatProps) {
           useAppStore.getState().showWorktreeMerge(sessionId);
         }}
         onFileClick={(filePath) => {
-          // Open file in editor via openTab
+          // Switch to IDE mode and open file in editor
           if (session.projectId) {
+            useAppStore.getState().setActiveProject(session.projectId);
             const ext = filePath.split('.').pop() ?? '';
             useAppStore.getState().openTab({
               filePath,
