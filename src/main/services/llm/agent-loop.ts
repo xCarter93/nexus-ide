@@ -146,11 +146,13 @@ export async function runAgentLoop(params: {
                 hasToolCalls = true;
                 toolCalls.push({ id: event.id, name: event.name, args: '' });
                 argAccumulators.set(event.id, '');
+                onEvent(event);
                 break;
 
               case 'tool_call_delta': {
                 const current = argAccumulators.get(event.id) ?? '';
                 argAccumulators.set(event.id, current + event.args);
+                onEvent(event);
                 break;
               }
 
@@ -159,6 +161,7 @@ export async function runAgentLoop(params: {
                 const tc = toolCalls.find((t) => t.id === event.id);
                 if (tc) tc.args = accumulated;
                 argAccumulators.delete(event.id);
+                onEvent(event);
                 break;
               }
 
