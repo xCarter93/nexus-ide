@@ -143,7 +143,7 @@ export function AgentStatusCard({
               onClick={() => onFileClick(file.path)}
             >
               {changeTypeBadge(file.changeType)}
-              <span className="text-ide-label text-xs truncate flex-1">
+              <span className="text-ide-label text-xs truncate flex-1 hover:text-primary hover:underline transition-colors">
                 {file.displayPath}
               </span>
               <span className="font-mono text-[10px] shrink-0 flex gap-1.5">
