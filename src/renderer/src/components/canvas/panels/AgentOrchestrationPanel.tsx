@@ -136,10 +136,26 @@ function AgentOrchestrationPanelInner() {
     store.setOrchestrationPanelAgentId(null);
   }, [agentId, session?.canvasNodeId]);
 
-  // Connected node click navigates canvas
+  // Connected node click navigates canvas: pan + select + highlight flash
   const handleConnectedNodeClick = useCallback(
     (nodeId: string) => {
+      // 1. Pan to node with smooth animation
       reactFlowInstance.fitView({ nodes: [{ id: nodeId }], duration: 300 });
+
+      // 2. Select the clicked node (deselect all others)
+      const store = useAppStore.getState();
+      store.setNodes(
+        store.nodes.map((n) => ({ ...n, selected: n.id === nodeId })),
+      );
+
+      // 3. Flash highlight ring via CSS class (removed after animation completes)
+      setTimeout(() => {
+        const nodeEl = document.querySelector(`[data-id="${nodeId}"]`);
+        if (nodeEl) {
+          nodeEl.classList.add('node-highlight-flash');
+          setTimeout(() => nodeEl.classList.remove('node-highlight-flash'), 300);
+        }
+      }, 100);
     },
     [reactFlowInstance],
   );
