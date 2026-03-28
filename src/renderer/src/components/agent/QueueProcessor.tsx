@@ -22,12 +22,23 @@ export function QueueProcessor() {
       for (const [sessionId, session] of Object.entries(state.agentSessions)) {
         if (!session.messageQueue?.length) continue;
         if (processingRef.current.has(sessionId)) continue;
-        // Only process when session is ready (not streaming, not in error)
-        if (session.status === 'streaming' || session.status === 'tool_executing') continue;
+        // Only process when session is ready (not streaming, not in error, not awaiting approval)
+        if (
+          session.status === 'streaming' ||
+          session.status === 'tool_executing' ||
+          session.status === 'error' ||
+          session.status === 'awaiting_approval'
+        )
+          continue;
 
-        processingRef.current.add(sessionId);
-        processSessionQueue(sessionId);
-        processingRef.current.delete(sessionId);
+        try {
+          processingRef.current.add(sessionId);
+          processSessionQueue(sessionId);
+        } catch (err) {
+          console.error(`[QueueProcessor] Error processing queue for ${sessionId}:`, err);
+        } finally {
+          processingRef.current.delete(sessionId);
+        }
 
         // Re-check after delay for remaining items
         setTimeout(checkAllQueues, QUEUE_PROCESS_DELAY);

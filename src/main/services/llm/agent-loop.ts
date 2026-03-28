@@ -104,6 +104,12 @@ export async function runAgentLoop(params: {
     // 2. Error categorization and auto-retry wrapper
     let retryCount = 0;
 
+    // Read stored SDK session ID for conversation resumption
+    const storedSdkSessionId = agentSessionStore.getSdkSessionId(sessionId);
+    if (storedSdkSessionId) {
+      request.sessionId = storedSdkSessionId;
+    }
+
     while (iteration < MAX_ITERATIONS) {
       if (signal.aborted) {
         // User-initiated abort -- save partial and exit

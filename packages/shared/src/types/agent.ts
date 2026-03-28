@@ -87,6 +87,8 @@ export interface ChatRequest {
   systemPrompt?: string;
   tools?: ToolDefinition[];
   maxTokens?: number;
+  /** SDK session ID for conversation resumption across messages */
+  sessionId?: string;
 }
 
 // Normalized stream events sent over IPC

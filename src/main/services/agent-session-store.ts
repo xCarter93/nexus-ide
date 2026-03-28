@@ -262,6 +262,13 @@ export class AgentSessionStore {
     `).run(sdkSessionId, sessionId);
   }
 
+  getSdkSessionId(sessionId: string): string | undefined {
+    const row = this.db.prepare(
+      'SELECT sdk_session_id FROM agent_sessions WHERE id = ?'
+    ).get(sessionId) as { sdk_session_id: string | null } | undefined;
+    return row?.sdk_session_id ?? undefined;
+  }
+
   clearSdkSessionId(sessionId: string): void {
     this.db.prepare(`
       UPDATE agent_sessions SET sdk_session_id = NULL, updated_at = unixepoch() WHERE id = ?
